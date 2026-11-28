@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="TintPro">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>TintPro Manager v14.15 Pro - Light & Salt / Bayview Edition</title>
+<title>TintPro Manager v14.16 Pro - Light & Salt / Bayview Edition</title>
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <script src="https://unpkg.com/lucide@1.61.0"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -85,7 +85,7 @@
       </div>
       <div class="min-w-0">
         <h1 class="text-sm md:text-base font-bold text-white flex items-center gap-1.5 md:gap-2 whitespace-nowrap">
-          TintPro<span class="hidden md:inline"> Manager</span> <span class="text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30">v14.15<span class="hidden md:inline"> Pro</span></span>
+          TintPro<span class="hidden md:inline"> Manager</span> <span class="text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30">v14.16<span class="hidden md:inline"> Pro</span></span>
         </h1>
         <p class="hidden md:block text-[11px] text-slate-400">Light and Salt Ltd t/a Bayview Window Tinting</p>
       </div>
@@ -231,7 +231,9 @@
           <div><label class="text-slate-400 block mb-1">留边余量 (mm/每边)</label><input type="number" id="optMargin" value="10" min="0" oninput="optimizeRollLayout(); scheduleOptSave()" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white font-mono"></div>
           <div><label class="text-slate-400 block mb-1">每米成本 ($/m)</label><input type="number" id="optCostPerM" value="25" oninput="optimizeRollLayout()" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white font-mono"></div>
           <div><label class="text-slate-400 block mb-1">切口间距 (mm)</label><input type="number" id="optGap" value="0" min="0" oninput="optimizeRollLayout()" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white font-mono"></div>
-          <label class="flex items-center gap-2 sm:col-span-2 pt-5 text-slate-300 cursor-pointer"><input type="checkbox" id="optRotate" checked onchange="optimizeRollLayout()" class="w-4 h-4"> 允许旋转 90°（自动尝试多种排法，选最短的）</label>
+          <div><label class="text-slate-400 block mb-1">切法（决定直边的左右）</label><select id="optCutMethod" onchange="optCutMethodChanged()" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white"><option value="floor">地上切</option><option value="ladder">梯子切</option></select></div>
+          <label class="flex items-center gap-2 pt-5 text-slate-300 cursor-pointer"><input type="checkbox" id="optPicFlip" onchange="optCutMethodChanged()" class="w-4 h-4"> 图左右对调（校准用）</label>
+          <label class="flex items-center gap-2 sm:col-span-3 text-slate-300 cursor-pointer"><input type="checkbox" id="optRotate" checked onchange="optimizeRollLayout()" class="w-4 h-4"> 允许旋转 90°（自动尝试多种排法，选最短的）</label>
         </div>
         <div class="space-y-2">
           <div class="flex justify-between items-center"><span class="text-xs font-bold text-slate-300">玻璃尺寸明细</span><div class="flex gap-2"><button id="optAddRowBtn" onclick="addOptimizerPanelRow()" class="px-2.5 py-1 bg-sky-600 hover:bg-sky-500 text-white text-xs rounded-lg">+ 添加面板</button><button id="optAddZoneBtn" onclick="optAddZone()" class="hidden px-2.5 py-1 bg-sky-600 hover:bg-sky-500 text-white text-xs rounded-lg">+ 添加区域</button><button id="optConvertBtn" onclick="optConvertToZones()" class="hidden px-2.5 py-1 bg-slate-600 hover:bg-slate-500 text-white text-xs rounded-lg">📦 转为分区域</button></div></div>
@@ -251,6 +253,7 @@
           <div class="bg-slate-900 p-3 rounded-xl border border-slate-800"><span class="text-slate-400 block text-[10px]">浪费面积</span><strong id="resWasteArea" class="text-rose-400 font-mono text-sm">0.00m²</strong></div>
         </div>
         <div id="optCompare" class="text-xs text-slate-300 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2"></div>
+        <div id="optEdgeInfo" class="hidden text-xs text-slate-300 bg-slate-900 border border-amber-600/50 rounded-xl px-3 py-2"></div>
         <div id="optInfo" class="text-xs text-slate-300 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2">点击图形查看详情 · 双指缩放 / 单指拖动 · 双击切换视图</div>
         <div id="optPieceActions" class="hidden flex flex-wrap gap-2 text-xs"><button onclick="optRotateSel()" class="px-3 h-10 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold">↻ 旋转这块</button><button onclick="optAutoSel()" class="px-3 h-10 rounded-lg bg-slate-700 hover:bg-slate-600 text-white">这块恢复自动</button></div>
         <div class="flex flex-wrap gap-2 items-center text-xs">
@@ -679,7 +682,7 @@
   <div id="prTargetLog" class="text-[11px] text-slate-400 space-y-0.5"></div>
   <p class="text-xs font-bold text-white pt-2">膜的价格表（$/m²，不含 GST）</p>
   <p class="text-[11px] text-slate-500">报价里选了膜，单价就自动变成这里的价格；商业价留空 = 这款膜还没定商业价，选它做商业报价时请手动填单价。价格都可以随时改，已经保存的报价不会变。</p>
-  <div class="flex gap-1.5 text-[10px] text-slate-500 px-0.5"><span class="flex-1">名称</span><span class="w-16 text-center">住宅</span><span class="w-16 text-center">商业</span><span class="w-6"></span></div>
+  <div class="flex gap-1.5 text-[10px] text-slate-500 px-0.5"><span class="flex-1">名称</span><span class="w-16 text-center">住宅</span><span class="w-16 text-center">商业</span><span class="w-20 text-center">胶面</span><span class="w-6"></span></div>
   <div id="prFilms" class="space-y-1.5"></div>
   <button type="button" onclick="addFilmRow()" class="w-full px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-semibold">＋ 添加一款膜</button>
   <p class="text-[11px] text-slate-400">只影响以后新建的报价，或在报价里重新选择类型时。已经保存的报价金额不会自动变化；最低收费数字每张报价可以单独改。</p>
@@ -1035,6 +1038,75 @@ async function snoozeInquiry(cid, jid) {   // 再留 7 天：7 天内不再提�
   } catch (e) { console.error('snoozeInquiry', e); }
 }
 
+// ---- v14.16：直边（膜卷出厂的笔直边）+ 快速录入条 ----
+const EDGE_ZH = { bottom: '下', top: '上', left: '左', right: '右' };
+// 站在先拉出的一头、面对膜卷：胶面朝上的膜（像 CQ15）左手边的直边，贴上去在玻璃右边；胶面朝下的（像 SV25）要先翻面，左手边的直边贴上去还在左边。梯子切法和地上正好相反。
+function edgePlan(edge, adh, method) {
+  if (!edge || !adh) return null;
+  const typeA = (adh === 'up') === (method !== 'ladder');   // typeA = 不翻面，左→玻璃右
+  if (edge === 'left' || edge === 'right') return { force: 'normal', side: ((edge === 'right') === typeA) ? 'vleft' : 'vright', typeA };
+  return { force: 'rot', side: 'any', typeA };
+}
+function picBorder(side) {   // 排版图里 x=0 那条是图左边；默认图左边 = 站在拉出端面对膜卷时的右手边（可在裁膜页勾“图左右对调”校准）
+  if (side === 'any') return 'A';
+  const flip = !!(document.getElementById('optPicFlip') || {}).checked;
+  return ((side === 'vleft') !== flip) ? 'R' : 'L';
+}
+function handOfBorder(touch) { const flip = !!(document.getElementById('optPicFlip') || {}).checked; return ((touch === 'R') !== flip) ? '左' : '右'; }
+function edgeNote(pc, method) {
+  const E = EDGE_ZH[pc.edge], pl = pc.plan, flip = pl.typeA ? '直接卷' : '先翻面再卷', hand = pc.touch ? `直边在你的${handOfBorder(pc.touch)}手边` : '';
+  if (pc.edge === 'left' || pc.edge === 'right') return `直边→玻璃${E}（站在拉出端面对膜卷，${hand}）· ${flip}，从先拉出端起卷`;
+  return `直边→玻璃${E}（站在拉出端面对膜卷，${hand}）· ${flip}，${pc.edge === 'bottom' ? '从直边这头起卷' : '从直边对面起卷（直边最后卷，是开口）'}`;
+}
+function setPanelEdge(jobId, pid, v) {
+  const j = modalJob(jobId); const p = j && (j.panels || []).find(x => x.id === pid); if (!p) return;
+  if (v) p.edge = v; else delete p.edge;
+  clientModalDirty = true; renderClientJobsList();
+}
+function zoneFolded(job, z, ps, zs) {   // 有多个区域时，已填尺寸的区域默认折叠；点过 ▸/▾ 或往里加玻璃后按你的操作来
+  const k = job.id + z.id; if (ZONE_FOLD[k] !== undefined) return !!ZONE_FOLD[k];
+  return zs.length > 1 && (ps || []).some(p => panelZoneId(p, zs) === z.id && Number(p.w) > 0 && Number(p.h) > 0);
+}
+function toggleZoneFold(jobId, zid) { const j = modalJob(jobId), zs = j && jobZones(j), z = zs && zs.find(x => x.id === zid); if (!z) return; ZONE_FOLD[jobId + zid] = !zoneFolded(j, z, j.panels, zs); renderClientJobsList(); }
+const QE = {};   // 每个工作的快速录入状态
+const QE_AREAS = ['Kitchen', 'Living room', 'Dining room', 'Bedroom', 'Master bedroom', 'Office', 'Bathroom', 'Laundry', 'Hall', 'Gym'];
+const QE_WORDS = ['Open', 'Fixed', 'Sliding door', 'Top', 'Bottom', 'Left', 'Right', 'Mid'];
+function qeState(job, zs) { const q = QE[job.id] = QE[job.id] || { zone: '', words: '', edge: '', w: '', h: '', qty: 1 }; if (!zs.some(z => z.id === q.zone)) q.zone = zs[zs.length - 1].id; return q; }
+function qeHtml(job, zs) {
+  const q = qeState(job, zs), id = job.id, base = 'bg-slate-700 text-slate-100';
+  const chip = (cls, onclick, t) => `<button type="button" onclick="${onclick}" class="shrink-0 px-2.5 h-8 rounded-full text-xs whitespace-nowrap ${cls}">${t}</button>`;
+  const num = (fid, val, ph, ek, cls) => `<input id="qe_${fid}_${id}" type="number" inputmode="numeric" value="${val}" placeholder="${ph}" enterkeyhint="${ek}" oninput="qeSet('${id}','${fid}',this.value,true)" onkeydown="qeKey(event,'${id}','${fid}')" class="${cls} min-w-0 h-10 bg-slate-800 border border-slate-700 rounded p-1.5 text-sm text-white font-mono">`;
+  return `<div id="qe_${id}" class="sticky bottom-0 z-10 bg-slate-900 border border-sky-500/50 rounded-xl p-2 space-y-1.5 shadow-lg">
+    <div class="flex gap-1.5 items-center"><span class="text-[11px] text-sky-300 shrink-0">区域</span><select onchange="qeSet('${id}','zone',this.value)" class="min-w-0 flex-1 h-9 bg-slate-800 border border-slate-700 rounded p-1 text-xs text-white">${zs.map(z => `<option value="${z.id}"${z.id === q.zone ? ' selected' : ''}>${escapeHtml(z.name || '')}</option>`).join('')}</select></div>
+    <div class="flex gap-1.5 overflow-x-auto pb-0.5"><span class="text-[11px] text-slate-400 self-center shrink-0">新区域</span>${QE_AREAS.map(a => chip('bg-sky-900/60 text-sky-200', `qeNewZone('${id}','${a}')`, '+ ' + a)).join('')}</div>
+    <div class="flex gap-1.5 items-center"><input id="qe_words_${id}" type="text" value="${escapeHtml(q.words)}" placeholder="名称：点下面的词，或直接输入" oninput="qeSet('${id}','words',this.value,true)" class="min-w-0 flex-1 h-9 bg-slate-800 border border-slate-700 rounded p-1.5 text-xs text-white">${chip('bg-slate-700 text-rose-300', `qeSet('${id}','words','')`, '清除')}</div>
+    <div class="flex gap-1.5 overflow-x-auto pb-0.5">${QE_WORDS.map(w => chip(base, `qeWord('${id}','${w}')`, w)).join('')}</div>
+    <div class="flex gap-1.5 items-center overflow-x-auto"><span class="text-[11px] text-slate-400 shrink-0">直边</span>${[['', '无'], ['bottom', '下'], ['top', '上'], ['left', '左'], ['right', '右']].map(([v, t]) => chip(q.edge === v ? 'bg-amber-600 text-white' : base, `qeSet('${id}','edge','${v}')`, t)).join('')}</div>
+    <div class="flex gap-1.5 items-center">${num('w', q.w, '宽 mm', 'next', 'flex-1')}${num('h', q.h, '高 mm', 'done', 'flex-1')}${num('qty', q.qty, '数量', 'done', 'w-14')}<button type="button" onclick="qeAdd('${id}')" class="shrink-0 h-10 px-3 rounded bg-sky-600 text-white text-sm font-bold">+ 加入</button></div>
+  </div>`;
+}
+function qeRefresh(id) { const j = modalJob(id), zs = j && jobZones(j), el = document.getElementById('qe_' + id); if (zs && el) el.outerHTML = qeHtml(j, zs); }
+function qeSet(id, k, v, quiet) { const j = modalJob(id), zs = j && jobZones(j); if (!zs) return; const q = qeState(j, zs); q[k] = k === 'qty' ? (Number(v) || 1) : v; if (!quiet) qeRefresh(id); }
+function qeWord(id, w) { const j = modalJob(id), zs = j && jobZones(j); if (!zs) return; const q = qeState(j, zs); q.words = (q.words + ' ' + w).trim(); const el = document.getElementById('qe_words_' + id); if (el) el.value = q.words; }
+function qeKey(ev, id, f) { if (ev.key !== 'Enter') return; ev.preventDefault(); if (f === 'w') { const el = document.getElementById('qe_h_' + id); if (el) el.focus(); } else qeAdd(id); }
+function qeFocus(id, f) { const el = document.getElementById('qe_' + f + '_' + id); if (el) el.focus(); }
+function qeAdd(id) {
+  const j = modalJob(id), zs = j && jobZones(j); if (!zs) return; const q = qeState(j, zs);
+  const w = Number(q.w) || 0, h = Number(q.h) || 0, qty = Math.max(1, Number(q.qty) || 1);
+  if (!(w > 0 && h > 0)) { showToast('请先填宽和高', true); qeFocus(id, w > 0 ? 'h' : 'w'); return; }
+  const pn = { id: newPanelId(), label: String(q.words || '').trim(), w, h, qty, zone: q.zone }; if (q.edge) pn.edge = q.edge;
+  (j.panels = j.panels || []).push(pn); ZONE_FOLD[id + q.zone] = false;
+  q.w = ''; q.h = ''; q.qty = 1; q.edge = '';   // 名称和区域保持不变，连着几块相同名称时不用重选
+  clientModalDirty = true; syncJobQuote(j); renderClientJobsList(); qeFocus(id, 'w');
+}
+function qeNewZone(id, name) {
+  const j = modalJob(id), zs = j && jobZones(j); if (!zs) return; const q = qeState(j, zs), base = name.toLowerCase();
+  const n = zs.filter(z => { const t = String(z.name || '').trim().toLowerCase(); return t === base || (t.startsWith(base + ' ') && /^\d+$/.test(t.slice(base.length + 1))); }).length;
+  const z = { id: newZoneId(), name: n ? name + ' ' + (n + 1) : name, active: true };
+  j.zones.push(z); q.zone = z.id; ZONE_FOLD[id + z.id] = false;
+  clientModalDirty = true; renderClientJobsList(); qeFocus(id, 'w');
+}
+
 function dbDeleteClient(id) {
   return new Promise((resolve) => {
     if (!db) { resolve(); return; }
@@ -1218,7 +1290,7 @@ async function syncToCloud(showAlert = false) {
     else if ((settingsOut.updatedAt || 0) > csUp) settingsCloudChanged = true;
 
     if (!fileId || m.cloudChanged || settingsCloudChanged) {
-      const fileContent = JSON.stringify({ version: 'v14.15', updatedAt: new Date().toISOString(), clients: m.merged, deleted: m.del, settings: settingsOut });
+      const fileContent = JSON.stringify({ version: 'v14.16', updatedAt: new Date().toISOString(), clients: m.merged, deleted: m.del, settings: settingsOut });
       let up;
       if (fileId) {
         up = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`, {
@@ -2515,10 +2587,12 @@ function panelRowHtml(job, p, zs) {
   const sel = zs.length > 1 ? `<select onchange="movePanel('${job.id}','${p.id}',this.value)" class="w-20 bg-slate-800 border border-slate-700 rounded p-1.5 text-[11px] text-white">${zs.map(z => `<option value="${z.id}"${panelZoneId(p, zs) === z.id ? ' selected' : ''}>${escapeHtml(z.name || '')}</option>`).join('')}</select>` : '';
   const stripCb = `<label class="flex items-center gap-1 px-1.5 py-1 rounded text-xs whitespace-nowrap ${p.strip ? 'bg-amber-500/20 text-amber-300' : 'text-slate-400'}"><input type="checkbox" class="w-5 h-5" ${p.strip ? 'checked' : ''} onchange="setPanelStrip('${job.id}','${p.id}',this.checked)"> 除膜</label>`;
   const stepper = `<div class="flex items-center"><button type="button" onclick="stepPanelQty('${job.id}','${p.id}',-1)" class="w-8 h-8 rounded-l bg-slate-700 text-white text-base leading-none">−</button>${inp('qty', p.qty, '数量', 'w-11 text-center rounded-none h-8')}<button type="button" onclick="stepPanelQty('${job.id}','${p.id}',1)" class="w-8 h-8 rounded-r bg-slate-700 text-white text-base leading-none">+</button></div>`;
-  return `<div data-prow data-pj="${job.id}" data-pz="${panelZoneId(p, zs)}" class="space-y-1.5 pb-2 border-b border-slate-700/40">
-    <div class="flex gap-1.5 items-center">${inp('label', p.label, '备注（可选）', 'flex-1 min-w-0 h-9')}<button type="button" onclick="removePanel('${job.id}','${p.id}')" class="shrink-0 w-10 h-9 rounded bg-slate-700/60 text-rose-400 text-xl leading-none">×</button></div>
-    <div class="flex gap-1.5 items-center">${inp('w', p.w, '宽 mm', 'flex-1 min-w-0 h-9')}${inp('h', p.h, '高 mm', 'flex-1 min-w-0 h-9')}${stepper}</div>
-    <div class="flex flex-wrap gap-1.5 items-center">${stripCb}${sel}<button type="button" onclick="copyPanel('${job.id}','${p.id}')" class="px-2.5 h-8 rounded bg-slate-700 text-slate-200 text-xs whitespace-nowrap">⧉ 复制</button></div>
+  const edgeSel = `<select onchange="setPanelEdge('${job.id}','${p.id}',this.value)" class="w-24 bg-slate-800 border border-slate-700 rounded p-1.5 text-[11px] text-white">${[['', '无直边'], ['bottom', '直边·下'], ['top', '直边·上'], ['left', '直边·左'], ['right', '直边·右']].map(([v, t]) => `<option value="${v}"${(p.edge || '') === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
+  const more = `<button type="button" onclick="this.closest('[data-prow]').querySelector('[data-more]').classList.toggle('hidden')" class="shrink-0 h-8 px-2 rounded text-xs whitespace-nowrap ${p.edge || p.strip ? 'bg-sky-600/30 text-sky-300' : 'bg-slate-700 text-slate-200'}">${p.edge ? '直边·' + EDGE_ZH[p.edge] : p.strip ? '除膜' : '⋯'}</button>`;
+  return `<div data-prow data-pj="${job.id}" data-pz="${panelZoneId(p, zs)}" class="space-y-1 pb-1.5 border-b border-slate-700/40">
+    <div class="flex gap-1.5 items-center">${inp('label', p.label, '名称（Open / Fixed …）', 'flex-1 min-w-0 h-9')}<button type="button" onclick="removePanel('${job.id}','${p.id}')" class="shrink-0 w-10 h-9 rounded bg-slate-700/60 text-rose-400 text-xl leading-none">×</button></div>
+    <div class="flex gap-1.5 items-center">${inp('w', p.w, '宽 mm', 'flex-1 min-w-0 h-9')}${inp('h', p.h, '高 mm', 'flex-1 min-w-0 h-9')}${stepper}${more}</div>
+    <div data-more class="hidden flex flex-wrap gap-1.5 items-center">${stripCb}${sel}${edgeSel}</div>
   </div>`;
 }
 function panelsHtml(job) {
@@ -2528,7 +2602,7 @@ function panelsHtml(job) {
     return `<div class="space-y-1 pt-1"><div class="flex flex-wrap justify-between items-center gap-1"><label class="text-[10px] text-slate-400">玻璃尺寸（宽 × 高 × 数量）· ${total}</label><div class="flex gap-1"><button type="button" onclick="addPanel('${job.id}')" class="px-2 py-0.5 bg-sky-600 text-white text-[11px] rounded">+ 添加</button><button type="button" onclick="convertToZones('${job.id}')" class="px-2 py-0.5 bg-slate-600 text-white text-[11px] rounded">📦 转为分区域</button><button type="button" onclick="openOptimizerForJob('${job.id}')" class="px-2 py-0.5 bg-indigo-600 text-white text-[11px] rounded">✂️ 裁膜排版</button></div></div>${ps.map(p => panelRowHtml(job, p, null)).join('')}</div>`;
   }
   const block = (z) => {
-    const mine = ps.filter(p => panelZoneId(p, zs) === z.id), fold = !!ZONE_FOLD[job.id + z.id], on = z.active !== false;
+    const mine = ps.filter(p => panelZoneId(p, zs) === z.id), fold = zoneFolded(job, z, ps, zs), on = z.active !== false;
     const sized = mine.filter(p => Number(p.w) > 0 && Number(p.h) > 0), allStrip = sized.length > 0 && sized.every(p => p.strip);
     return `<div class="border border-slate-700 rounded-lg p-1.5 space-y-1 ${on ? '' : 'opacity-60'}">
       <div class="flex flex-wrap items-center gap-1">
@@ -2541,12 +2615,13 @@ function panelsHtml(job) {
         ${zs.length > 1 ? `<button type="button" onclick="removeZone('${job.id}','${z.id}')" class="text-rose-400 text-[11px] px-1">删除区域</button>` : ''}
       </div>${fold ? '' : mine.map(p => panelRowHtml(job, p, zs)).join('')}</div>`;
   };
-  return `<div class="space-y-1 pt-1"><div class="flex flex-wrap justify-between items-center gap-1"><label class="text-[10px] text-slate-400">玻璃尺寸（按区域）· ${total}</label><div class="flex gap-1"><button type="button" onclick="addZone('${job.id}')" class="px-2 py-0.5 bg-sky-600 text-white text-[11px] rounded">+ 添加区域</button><button type="button" onclick="openOptimizerForJob('${job.id}')" class="px-2 py-0.5 bg-indigo-600 text-white text-[11px] rounded">✂️ 裁膜排版</button></div></div>${zs.map(block).join('')}</div>`;
+  return `<div class="space-y-1 pt-1"><div class="flex flex-wrap justify-between items-center gap-1"><label class="text-[10px] text-slate-400">玻璃尺寸（按区域）· ${total}</label><div class="flex gap-1"><button type="button" onclick="addZone('${job.id}')" class="px-2 py-0.5 bg-sky-600 text-white text-[11px] rounded">+ 添加区域</button><button type="button" onclick="openOptimizerForJob('${job.id}')" class="px-2 py-0.5 bg-indigo-600 text-white text-[11px] rounded">✂️ 裁膜排版</button></div></div>${zs.map(block).join('')}${qeHtml(job, zs)}</div>`;
 }
 function modalJob(jobId) { return currentClientJobs.find(x => x.id === jobId); }
 function addPanel(jobId, zid) {
   const j = modalJob(jobId); if (!j) return; const zs = jobZones(j);
   (j.panels = j.panels || []).push({ id: newPanelId(), label: '', w: '', h: '', qty: 1, zone: zs ? (zid || zs[0].id) : undefined });
+  if (zs) ZONE_FOLD[jobId + (zid || zs[0].id)] = false;
   clientModalDirty = true; renderClientJobsList();
 }
 function stepPanelQty(jobId, pid, d) {   // 数量 −/+：原地更新，不重画整个弹窗
@@ -2610,7 +2685,6 @@ function removeZone(jobId, zid) {
   if (j.quote && j.quote.overrides) { delete j.quote.overrides[zid]; delete j.quote.overrides[zid + '|strip']; }
   clientModalDirty = true; syncJobQuote(j); renderClientJobsList();
 }
-function toggleZoneFold(jobId, zid) { ZONE_FOLD[jobId + zid] = !ZONE_FOLD[jobId + zid]; renderClientJobsList(); }
 function movePanel(jobId, pid, zid) {
   const j = modalJob(jobId); const p = j && (j.panels || []).find(x => x.id === pid); if (!p) return;
   p.zone = zid; clientModalDirty = true; syncJobQuote(j); renderClientJobsList();
@@ -2667,6 +2741,7 @@ function optCollectPanels() {
     const [a, b, c, d] = tr.querySelectorAll('input');
     const o = { id: 'pn_' + Date.now() + '_' + i, label: a.value.trim(), w: Number(b.value) || 0, h: Number(c.value) || 0, qty: Number(d.value) || 1 };
     if (optZones && tr.dataset.zone) { o.zone = tr.dataset.zone; const cb = tr.querySelector('input.pstrip'); if (cb && cb.checked) o.strip = true; }
+    if (tr.dataset.edge) o.edge = tr.dataset.edge;
     return o;
   }).filter(p => p.label || p.w || p.h);
 }
@@ -2818,7 +2893,14 @@ function priceSettings() {
 }
 // ---- v14.11：膜的价格表（住宅 / 商业，不含 GST）；价格都能在设置里改。商业价 0 = 还没定，选它做商业报价时手动填单价 ----
 const FILM_DEFAULTS = [{ id: 'sv25', name: 'SV25', res: 75, com: 68 }, { id: 'sv10', name: 'SV10', res: 75, com: 68 }, { id: 'sun70', name: 'SUN70', res: 95, com: 0 }, { id: 'cq15r', name: 'CQ Dual 15R', res: 75, com: 68 }, { id: 'frosty', name: 'Frosty', res: 75, com: 68 }, { id: 'dn60', name: 'DN60', res: 75, com: 68 }, { id: 'dn35r', name: 'DN35R', res: 75, com: 68 }];
-function filmList() { const f = loadSettings().films; return Array.isArray(f) && f.length ? f.map(x => ({ id: String(x.id), name: String(x.name || ''), res: Number(x.res) > 0 ? Number(x.res) : 0, com: Number(x.com) > 0 ? Number(x.com) : 0 })) : FILM_DEFAULTS.map(x => Object.assign({}, x)); }
+function filmAdh(x) {   // v14.16：地上切时胶面朝哪：'down' = 同 SV25（先翻面再卷），'up' = 同 CQ15（不翻）。没设置时，SV25 / Sun70 / CQ15 按你测过的结果默认
+  const a = x && x.adh; if (a === 'up' || a === 'down') return a;
+  const n = String((x && x.name) || '').toLowerCase().replace(/\s+/g, '');
+  if (/^sv25/.test(n) || /^sun70/.test(n)) return 'down';
+  if (/^cq.*15/.test(n)) return 'up';
+  return '';
+}
+function filmList() { const f = loadSettings().films; return Array.isArray(f) && f.length ? f.map(x => ({ id: String(x.id), name: String(x.name || ''), res: Number(x.res) > 0 ? Number(x.res) : 0, com: Number(x.com) > 0 ? Number(x.com) : 0, adh: filmAdh(x) })) : FILM_DEFAULTS.map(x => Object.assign({}, x, { adh: filmAdh(x) })); }
 function filmPrice(id, type) { const f = filmList().find(x => x.id === id); if (!f) return 0; const p = f[type === 'com' ? 'com' : 'res']; return p > 0 ? p : 0; }
 function filmName(id) { const f = filmList().find(x => x.id === id); return f ? f.name : ''; }
 const BIZ_KEYS = { bank: 'bzBank', accName: 'bzAccName', accNo: 'bzAccNo', email: 'bzEmail', phone: 'bzPhone', gst: 'bzGst' };
@@ -2842,6 +2924,8 @@ function addFilmRow(f) {
   f = f || { id: '', name: '', res: '', com: '' }; const row = document.createElement('div'); row.className = 'flex gap-1.5 items-center film-row'; row.dataset.id = f.id || '';
   const mk = (cls, ph, val, w, type) => { const i = document.createElement('input'); i.className = cls + ' ' + w + ' min-w-0 bg-slate-900 border border-slate-700 rounded-lg p-1.5 text-white ' + (type ? 'font-mono text-center' : ''); i.placeholder = ph; if (type) { i.type = 'number'; i.step = '0.01'; } i.value = val ? val : ''; return i; };
   row.appendChild(mk('fm-name', '膜的名称', f.name, 'flex-1')); row.appendChild(mk('fm-res', '住宅', f.res, 'w-16', true)); row.appendChild(mk('fm-com', '商业', f.com, 'w-16', true));
+  { const sel = document.createElement('select'); sel.className = 'fm-adh w-20 min-w-0 bg-slate-900 border border-slate-700 rounded-lg p-1.5 text-white text-[11px]'; sel.title = '地上切时，胶面（带 inner piece 的那面）朝哪：同 SV25 = 朝下，要先翻面再卷；同 CQ15 = 朝上，不用翻';
+    [['', '胶面?'], ['down', '同SV25'], ['up', '同CQ15']].forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); }); sel.value = f.adh || ''; row.appendChild(sel); }
   const del = document.createElement('button'); del.type = 'button'; del.className = 'w-6 text-slate-500 hover:text-rose-400'; del.textContent = '✕'; del.onclick = () => row.remove(); row.appendChild(del);
   document.getElementById('prFilms').appendChild(row);
 }
@@ -2853,7 +2937,7 @@ function readFilmRows() {   // 返回 { list, error }
     if (!name) return { error: '有一行填了价格但没填膜的名称' };
     if (!(res > 0)) return { error: `${name} 的住宅价要大于 0` };
     let id = row.dataset.id || ('f' + Date.now().toString(36) + list.length); while (used.has(id)) id += 'x'; used.add(id);
-    list.push({ id, name, res, com });
+    list.push({ id, name, res, com, adh: row.querySelector('.fm-adh').value });
   }
   return { list };
 }
@@ -3968,20 +4052,20 @@ async function deleteClient(id) {
   if (accessToken) syncToCloud(false);
 }
 
-function addOptimizerPanelRow(label = '', w = '', h = '', qty = 1, zoneId, strip) {
+function addOptimizerPanelRow(label = '', w = '', h = '', qty = 1, zoneId, strip, edge) {
   const tbody = document.getElementById('optimizerPanelsTbody');
   if (!tbody) return;
-  const tr = document.createElement('tr'); tr.className = 'prow';
+  const tr = document.createElement('tr'); tr.className = 'prow'; if (edge) tr.dataset.edge = edge;
   tr.innerHTML = `
     <td class="p-1"><input type="text" placeholder="${zoneId ? '备注（可选）' : '位置'}" value="${escapeHtml(label)}" class="w-full bg-slate-900 border border-slate-700 rounded p-1 text-xs text-white"></td>
     <td class="p-1"><input type="number" min="1" placeholder="宽 mm" value="${w}" class="w-full bg-slate-900 border border-slate-700 rounded p-1 text-xs text-white font-mono"></td>
     <td class="p-1"><input type="number" min="1" placeholder="高 mm" value="${h}" class="w-full bg-slate-900 border border-slate-700 rounded p-1 text-xs text-white font-mono"></td>
     <td class="p-1"><input type="number" min="1" placeholder="数量" value="${qty}" class="w-full bg-slate-900 border border-slate-700 rounded p-1 text-xs text-white font-mono"></td>
-    <td class="p-1 text-center">${zoneId ? `<label class="inline-flex items-center gap-1 text-[11px] text-slate-300"><input type="checkbox" class="pstrip" ${strip ? 'checked' : ''} onchange="optStripChanged()" style="padding:0 !important;width:22px;height:22px"> 除旧膜</label>` : ''}</td>
+    <td class="p-1 text-center">${zoneId ? `<label class="inline-flex items-center gap-1 text-[11px] text-slate-300"><input type="checkbox" class="pstrip" ${strip ? 'checked' : ''} onchange="optStripChanged()" style="padding:0 !important;width:22px;height:22px"> 除旧膜</label><select class="pedge mt-1 w-full bg-slate-900 border border-slate-700 rounded p-1 text-[11px] text-white" onchange="optEdgeChanged(this)"><option value="">无直边</option><option value="bottom">直边·下</option><option value="top">直边·上</option><option value="left">直边·左</option><option value="right">直边·右</option></select>` : ''}</td>
     <td class="p-1 text-center"><button type="button" onclick="this.closest('tr').remove(); optimizeRollLayout(); scheduleOptSave();" class="text-rose-400 text-2xl leading-none px-2">×</button></td>
   `;
   if (zoneId) {
-    tr.dataset.zone = zoneId;
+    tr.dataset.zone = zoneId; { const es = tr.querySelector('select.pedge'); if (es) es.value = edge || ''; }
     const z = (optZones || []).find(x => x.id === zoneId); if (z && z.active === false) { tr.dataset.off = '1'; tr.classList.add('opacity-40'); }
     const sibs = tbody.querySelectorAll(`tr[data-zone="${zoneId}"]`);
     if (sibs.length) sibs[sibs.length - 1].after(tr); else tbody.appendChild(tr);
@@ -4007,10 +4091,10 @@ function optLoadTable(panels, zones) {
   tbody.innerHTML = ''; optZones = zones && zones.length ? zones : null;
   if (optZones) {
     optZones.forEach(addOptZoneHead);
-    (panels || []).forEach(p => addOptimizerPanelRow(p.label || '', p.w || '', p.h || '', p.qty || 1, panelZoneId(p, optZones), p.strip));
+    (panels || []).forEach(p => addOptimizerPanelRow(p.label || '', p.w || '', p.h || '', p.qty || 1, panelZoneId(p, optZones), p.strip, p.edge));
     optZones.forEach(z => { if (!tbody.querySelector(`tr.prow[data-zone="${z.id}"]`)) addOptimizerPanelRow('', '', '', 1, z.id); });
   } else {
-    (panels || []).forEach(p => addOptimizerPanelRow(p.label || '', p.w || '', p.h || '', p.qty || 1));
+    (panels || []).forEach(p => addOptimizerPanelRow(p.label || '', p.w || '', p.h || '', p.qty || 1, undefined, undefined, p.edge));
     if (!(panels || []).length) addOptimizerPanelRow('', '', '', 1);
   }
   optSyncButtons(); optUpdateZoneInfos();
@@ -4037,6 +4121,8 @@ function optZoneActive(zid, on) {
   document.querySelectorAll(`#optimizerPanelsTbody tr.prow[data-zone="${zid}"]`).forEach(tr => { if (on) delete tr.dataset.off; else tr.dataset.off = '1'; tr.classList.toggle('opacity-40', !on); });
   optimizeRollLayout(); scheduleOptSave();
 }
+function optEdgeChanged(sel) { const tr = sel.closest('tr'); if (sel.value) tr.dataset.edge = sel.value; else delete tr.dataset.edge; optimizeRollLayout(); scheduleOptSave(); }
+function optCutMethodChanged() { const cm = document.getElementById('optCutMethod'), pf = document.getElementById('optPicFlip'), st = loadSettings(); st.cutMethod = cm.value; st.picFlip = !!pf.checked; st.updatedAt = Date.now(); saveSettings(st); optimizeRollLayout(); if (accessToken) syncToCloud(false); }
 function optStripChanged() { optUpdateZoneInfos(); renderOptQuote(); scheduleOptSave(); }
 function optZoneStripAll(zid) {   // 整个区域一键勾选 / 取消除膜（只动已填尺寸的玻璃）
   const rows = [...document.querySelectorAll(`#optimizerPanelsTbody tr.prow[data-zone="${zid}"]`)].filter(tr => { const i = tr.querySelectorAll('input'); return (Number(i[1].value) || 0) > 0 && (Number(i[2].value) || 0) > 0; });
@@ -4084,15 +4170,18 @@ function optPack(pieces, W, rotate, order, heur) {
   const BIG = 1e7;
   let free = [{ x: 0, y: 0, w: W, h: BIG }], out = [];
   const cmp = (a, b) => (a[0] - b[0]) || (a[1] - b[1]);
-  for (const p of pieces.slice().sort(order)) {
+  for (const p of pieces.slice().sort((a, b) => (b.border ? 1 : 0) - (a.border ? 1 : 0) || order(a, b))) {   // v14.16：要直边的先排
     let best = null;
     for (const f of free) {
       for (const rot of (p.force === 'rot' ? [true] : p.force === 'normal' ? [false] : (rotate ? [false, true] : [false]))) {
         const w = rot ? p.fh : p.fw, h = rot ? p.fw : p.fh;
         if (w > f.w + 1e-6 || h > f.h + 1e-6) continue;
-        const top = f.y + h, lw = f.w - w, lh = Math.min(f.h - h, 1e6);
-        const score = heur === 'BL' ? [top, f.x] : heur === 'BWF' ? [lw, top] : [Math.min(lw, lh), top];
-        if (!best || cmp(score, best.score) < 0) best = { x: f.x, y: f.y, w, h, rot, score };
+        const xs = !p.border ? [f.x] : [].concat((p.border !== 'R' && f.x < 1e-6) ? [f.x] : [], (p.border !== 'L' && Math.abs(f.x + f.w - W) < 1e-6) ? [f.x + f.w - w] : []);   // 要直边：贴卷的左边或右边
+        for (const x of xs) {
+          const top = f.y + h, lw = f.w - w, lh = Math.min(f.h - h, 1e6);
+          const score = heur === 'BL' ? [top, x] : heur === 'BWF' ? [lw, top] : [Math.min(lw, lh), top];
+          if (!best || cmp(score, best.score) < 0) best = { x, y: f.y, w, h, rot, score };
+        }
       }
     }
     if (!best) return null;
@@ -4124,6 +4213,8 @@ function optimizeRollLayout() {
     const num = (id, d) => { const v = parseFloat(document.getElementById(id).value); return isNaN(v) ? d : v; };
     const rollW = num('optRollWidth', 1524) || 1524, m = Math.max(0, num('optMargin', 10)), g = Math.max(0, num('optGap', 0));
     const rotate = document.getElementById('optRotate').checked;
+    { const cm = document.getElementById('optCutMethod'), pf = document.getElementById('optPicFlip'); if (cm && !cm.dataset.init) { const st = loadSettings(); cm.value = st.cutMethod === 'ladder' ? 'ladder' : 'floor'; if (pf) pf.checked = !!st.picFlip; cm.dataset.init = '1'; } }
+    const method = ((document.getElementById('optCutMethod') || {}).value) || 'floor', edgeWarn = [];
     optUpdateZoneInfos();
     const trs = document.querySelectorAll('#optimizerPanelsTbody tr.prow');
     if (trs.length !== optRowCount) { optForce = {}; optRowCount = trs.length; }
@@ -4134,7 +4225,9 @@ function optimizeRollLayout() {
       const w = Number(inp[1].value) || 0, h = Number(inp[2].value) || 0, qty = Math.min(500, Math.max(1, Number(inp[3].value) || 1));
       if (!(w > 0 && h > 0)) return;
       const label = inp[0].value.trim(), fw = w + 2 * m + g, fh = h + 2 * m + g, Wr = rollW + g;
-      let ok = rotate ? Math.min(fw, fh) <= Wr + 1e-6 : fw <= Wr + 1e-6;
+      const edge = tr.dataset.edge || '', zid = tr.dataset.zone || '', oq = (typeof optQuote !== 'undefined' && optQuote) || {}, fid = (oq.zoneFilm || {})[zid] || oq.film || '', film = filmList().find(f => f.id === fid), plan = edge ? edgePlan(edge, film && film.adh, method) : null;
+      if (edge && !plan) edgeWarn.push(`第 ${ri + 1} 行 ${label || ''} 标了直边，但${film ? film.name : '这块玻璃还没选膜，或这种膜'}还没设置胶面朝向，直边先不处理`);
+      let ok = plan ? (plan.force === 'normal' ? fw <= Wr + 1e-6 : fh <= Wr + 1e-6) : (rotate ? Math.min(fw, fh) <= Wr + 1e-6 : fw <= Wr + 1e-6);
       for (let i = 0; i < qty; i++) {
         const key = ri + '#' + i, force = optForce[key];
         if (force === 'rot' && fh > Wr + 1e-6) ok = false;
@@ -4142,14 +4235,14 @@ function optimizeRollLayout() {
       }
       if (!ok) { bad.push(`第 ${ri + 1} 行 ${label || ''} ${w}×${h}`); return; }
       glassArea += w * h * qty / 1e6;
-      for (let i = 0; i < qty; i++) pieces.push({ row: ri, key: ri + '#' + i, force: optForce[ri + '#' + i], label, w, h, fw, fh });
+      for (let i = 0; i < qty; i++) pieces.push({ row: ri, key: ri + '#' + i, force: plan ? plan.force : optForce[ri + '#' + i], label, w, h, fw, fh, edge: plan ? edge : '', plan, border: plan ? picBorder(plan.side) : '' });
     });
     const solveOn = optSolve(pieces, rollW + g, true), solveOff = optSolve(pieces, rollW + g, false);
     const best = rotate ? solveOn : solveOff;
     const placed = [];
     if (best) best.out.sort((a, b) => a.y - b.y || a.x - b.x).forEach((o, i) => {
       const gw = o.rot ? o.p.h : o.p.w, gh = o.rot ? o.p.w : o.p.h;
-      placed.push({ seq: i + 1, key: o.p.key, force: o.p.force, row: o.p.row, label: o.p.label, w: o.p.w, h: o.p.h, rot: o.rot, gx: o.x + m, gy: o.y + m, gw, gh, cx: o.x, cy: o.y, cw: gw + 2 * m, ch: gh + 2 * m });
+      placed.push({ seq: i + 1, key: o.p.key, force: o.p.force, edge: o.p.edge, plan: o.p.plan, touch: o.x < 1e-6 ? 'L' : (Math.abs(o.x + o.w - (rollW + g)) < 1e-6 ? 'R' : ''), row: o.p.row, label: o.p.label, w: o.p.w, h: o.p.h, rot: o.rot, gx: o.x + m, gy: o.y + m, gw, gh, cx: o.x, cy: o.y, cw: gw + 2 * m, ch: gh + 2 * m });
     });
     const lenOf = (r) => r ? Math.max(0, r.len - g) : 0;
     const L = lenOf(best), lenM = L / 1000, filmArea = lenM * rollW / 1000, wasteArea = Math.max(0, filmArea - glassArea);
@@ -4157,7 +4250,7 @@ function optimizeRollLayout() {
     const set = (id, t) => { document.getElementById(id).textContent = t; };
     set('resTotalLength', `${lenM.toFixed(2)}m`); set('resUsedArea', `${glassArea.toFixed(2)}m²`); set('resWastePct', `${waste.toFixed(1)}%`);
     set('resEstCost', `$${(lenM * (num('optCostPerM', 25) || 0)).toFixed(2)}`); set('resFilmArea', `${filmArea.toFixed(2)}m²`); set('resWasteArea', `${wasteArea.toFixed(2)}m²`);
-    set('optWarn', bad.length ? '⚠️ 超过卷宽、无法排入：' + bad.join('；') : '');
+    set('optWarn', [bad.length ? '⚠️ 超过卷宽、无法排入：' + bad.join('；') : '', ...edgeWarn.map(t => '⚠️ ' + t)].filter(Boolean).join('　'));
     // 旋转对比
     const lOff = lenOf(solveOff), lOn = lenOf(solveOn), wp = (l) => { const f = l / 1000 * rollW / 1000; return f > 0 ? Math.max(0, (f - glassArea) / f * 100) : 0; };
     let cmp = '';
@@ -4167,6 +4260,7 @@ function optimizeRollLayout() {
     }
     const nForce = Object.keys(optForce).length; if (nForce) cmp += `　✋ 已手动指定 ${nForce} 块的方向`;
     set('optCompare', cmp || '输入玻璃尺寸后，这里会对比旋转前后的用膜量');
+    { const el = document.getElementById('optEdgeInfo'), ps = placed.filter(q => q.plan); if (el) { el.classList.toggle('hidden', !ps.length); el.innerHTML = ps.length ? '<div class="font-bold text-amber-300 mb-1">直边安排（' + (method === 'ladder' ? '梯子切' : '地上切') + '）</div>' + ps.map(q => `<div class="mb-0.5">#${q.seq} ${escapeHtml(q.label || '')} ${q.w}×${q.h} · ${escapeHtml(edgeNote(q, method))}</div>`).join('') : ''; } }
     currentRenderData = { rollW, L, placed, m, g, glassArea, filmArea, wasteArea };
     const keep = optSelKey; optSel = null; optHlRow = null;
     optRender(currentRenderData);
@@ -4208,7 +4302,8 @@ function optRender(d) {
     const col = OPT_COLORS[p.row % OPT_COLORS.length];
     if (m > 0) h += `<rect x="${X + p.cx}" y="${Y + p.cy}" width="${p.cw}" height="${p.ch}" fill="none" stroke="${col}" stroke-opacity=".8" stroke-dasharray="6 4" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
     h += `<rect data-seq="${p.seq}" data-row="${p.row}" x="${X + p.gx}" y="${Y + p.gy}" width="${p.gw}" height="${p.gh}" fill="${col}" fill-opacity=".88" stroke="#e2e8f0" stroke-opacity=".7" stroke-width="1" vector-effect="non-scaling-stroke" style="cursor:pointer"/>`;
-    const l1 = `#${p.seq} ${p.label}`.trim(), l2 = `${p.w}×${p.h}${p.rot ? ' ↻' : ''}${p.force ? ' ✋' : ''}`;
+    if (p.plan && p.touch) { const lx = X + (p.touch === 'L' ? p.cx : p.cx + p.cw); h += `<line x1="${lx}" y1="${Y + p.cy}" x2="${lx}" y2="${Y + p.cy + p.ch}" stroke="#f59e0b" stroke-width="4" vector-effect="non-scaling-stroke" pointer-events="none"/>`; }
+    const l1 = `#${p.seq} ${p.label}`.trim(), l2 = `${p.w}×${p.h}${p.rot ? ' ↻' : ''}${p.plan ? ' 直' + EDGE_ZH[p.edge] : p.force ? ' ✋' : ''}`;
     const chars = Math.max(l1.length, l2.length, 3);
     const fs = Math.min(p.gw * 0.9 / (chars * 0.58), p.gh / 3.2, 18 * u * 3);
     const cx = X + p.gx + p.gw / 2, cy = Y + p.gy + p.gh / 2;
