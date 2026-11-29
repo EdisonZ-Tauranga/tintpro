@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="TintPro">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>TintPro Manager v14.16 Pro - Light & Salt / Bayview Edition</title>
+<title>TintPro Manager v14.17 Pro - Light & Salt / Bayview Edition</title>
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <script src="https://unpkg.com/lucide@1.61.0"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -85,7 +85,7 @@
       </div>
       <div class="min-w-0">
         <h1 class="text-sm md:text-base font-bold text-white flex items-center gap-1.5 md:gap-2 whitespace-nowrap">
-          TintPro<span class="hidden md:inline"> Manager</span> <span class="text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30">v14.16<span class="hidden md:inline"> Pro</span></span>
+          TintPro<span class="hidden md:inline"> Manager</span> <span class="text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30">v14.17<span class="hidden md:inline"> Pro</span></span>
         </h1>
         <p class="hidden md:block text-[11px] text-slate-400">Light and Salt Ltd t/a Bayview Window Tinting</p>
       </div>
@@ -160,7 +160,7 @@
       <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4"><div class="flex justify-between items-center mb-2"><h2 class="font-bold text-white text-sm">📅 本周安排（未来 7 天）</h2></div><div id="dashWeek" class="space-y-2"></div></div>
       <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4"><div class="flex justify-between items-center mb-2"><h2 class="font-bold text-white text-sm">💬 咨询中 <span id="dashInqCount" class="text-slate-400 font-normal"></span></h2></div><div id="dashInquiry" class="space-y-2"></div></div>
       <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4"><div class="flex justify-between items-center mb-2"><h2 class="font-bold text-white text-sm">📝 已报价 <span id="dashQuoCount" class="text-slate-400 font-normal"></span></h2><button id="dashQuoAllNoResp" onclick="markAllExpiredNoResponse()" class="hidden px-2.5 py-1 bg-slate-600 hover:bg-slate-500 text-white rounded-lg text-[11px]"></button></div><div id="dashQuotes" class="space-y-2"></div></div>
-      <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4"><div class="flex justify-between items-center mb-2"><h2 class="font-bold text-white text-sm">📌 已确认 / 已预约 <span id="dashBookCount" class="text-slate-400 font-normal"></span></h2></div><div id="dashBooked" class="space-y-2"></div></div>
+      <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4"><div class="flex justify-between items-center mb-2"><h2 class="font-bold text-white text-sm">📌 已预约 <span id="dashBookCount" class="text-slate-400 font-normal"></span></h2></div><div id="dashBooked" class="space-y-2"></div></div>
       <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4"><div class="flex justify-between items-center mb-2"><h2 class="font-bold text-white text-sm">💲 待收款</h2><button onclick="switchTab('receivables')" class="text-xs text-sky-400">查看全部 ➔</button></div><div id="dashDue" class="space-y-2"></div></div>
     </section>
     <section id="tab-jobs" class="hidden space-y-4">
@@ -174,7 +174,7 @@
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-2 text-xs" id="clientFilterBar">
-        <button type="button" data-f="all" onclick="setClientFilter('all')" class="cf-chip px-3 py-1.5 rounded-full border border-slate-600 text-slate-300">全部</button><button type="button" data-f="Inquiry" onclick="setClientFilter('Inquiry')" class="cf-chip px-3 py-1.5 rounded-full border border-slate-600 text-slate-300">咨询中</button><button type="button" data-f="Quote" onclick="setClientFilter('Quote')" class="cf-chip px-3 py-1.5 rounded-full border border-slate-600 text-slate-300">报价中</button><button type="button" data-f="Confirmed" onclick="setClientFilter('Confirmed')" class="cf-chip px-3 py-1.5 rounded-full border border-slate-600 text-slate-300">已确认</button><button type="button" data-f="Scheduled" onclick="setClientFilter('Scheduled')" class="cf-chip px-3 py-1.5 rounded-full border border-slate-600 text-slate-300">已预约</button><button type="button" data-f="Completed" onclick="setClientFilter('Completed')" class="cf-chip px-3 py-1.5 rounded-full border border-slate-600 text-slate-300">已完工</button><button type="button" data-f="Warranty" onclick="setClientFilter('Warranty')" class="cf-chip px-3 py-1.5 rounded-full border border-slate-600 text-slate-300">售后</button><button type="button" data-f="NoResponse" onclick="setClientFilter('NoResponse')" class="cf-chip px-3 py-1.5 rounded-full border border-slate-600 text-slate-300">未回应</button><button type="button" data-f="Unpaid" onclick="setClientFilter('Unpaid')" class="cf-chip px-3 py-1.5 rounded-full border border-slate-600 text-slate-300">💲 有欠款</button>
+        <button type="button" data-f="all" onclick="setClientFilter('all')" class="cf-chip px-3 py-1.5 rounded-full border border-slate-600 text-slate-300">全部</button><button type="button" data-f="Inquiry" onclick="setClientFilter('Inquiry')" class="cf-chip px-3 py-1.5 rounded-full border border-slate-600 text-slate-300">咨询中</button><button type="button" data-f="Quote" onclick="setClientFilter('Quote')" class="cf-chip px-3 py-1.5 rounded-full border border-slate-600 text-slate-300">报价中</button><button type="button" data-f="Scheduled" onclick="setClientFilter('Scheduled')" class="cf-chip px-3 py-1.5 rounded-full border border-slate-600 text-slate-300">已预约</button><button type="button" data-f="Completed" onclick="setClientFilter('Completed')" class="cf-chip px-3 py-1.5 rounded-full border border-slate-600 text-slate-300">已完工</button><button type="button" data-f="Warranty" onclick="setClientFilter('Warranty')" class="cf-chip px-3 py-1.5 rounded-full border border-slate-600 text-slate-300">售后</button><button type="button" data-f="NoResponse" onclick="setClientFilter('NoResponse')" class="cf-chip px-3 py-1.5 rounded-full border border-slate-600 text-slate-300">未回应</button><button type="button" data-f="Unpaid" onclick="setClientFilter('Unpaid')" class="cf-chip px-3 py-1.5 rounded-full border border-slate-600 text-slate-300">💲 有欠款</button>
         <label class="ml-auto flex items-center gap-1.5 text-slate-300 cursor-pointer select-none"><input type="checkbox" id="showArchivedChk" onchange="renderJobsList()" style="width:18px;height:18px;padding:0"><span id="showArchivedLbl">显示已归档</span></label>
         <select id="clientSort" onchange="renderJobsList()" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white"><option value="priority">优先级</option><option value="recent">最近修改</option><option value="name">姓名</option><option value="jobdate">工作日期</option></select>
       </div>
@@ -522,13 +522,13 @@
 </div>
 
 <!-- 客户档案 Modal -->
-<div id="clientModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-  <div class="bg-slate-800 border border-slate-700 rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
-    <div class="px-5 py-4 border-b border-slate-700 flex justify-between items-center bg-slate-900/50">
+<div id="clientModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-0 sm:p-4 hidden">
+  <div class="bg-slate-800 border-0 sm:border border-slate-700 rounded-none sm:rounded-2xl w-full max-w-none sm:max-w-3xl h-full sm:h-auto max-h-full sm:max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+    <div class="px-4 py-3 sm:px-5 sm:py-4 border-b border-slate-700 flex justify-between items-center bg-slate-900/50">
       <h3 id="modalTitle" class="text-base font-bold text-white">客户档案</h3>
       <div class="flex items-center gap-3"><span id="autoSaveState" class="text-[11px] text-slate-500"></span><button type="button" onclick="requestCloseClientModal()" class="text-slate-400 hover:text-white p-1 rounded-lg">✕</button></div>
     </div>
-    <div class="p-5 space-y-5 overflow-y-auto flex-1 custom-scroll">
+    <div class="p-3 sm:p-5 space-y-4 sm:space-y-5 overflow-y-auto flex-1 custom-scroll">
       <input type="hidden" id="editingClientId">
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div><label class="text-slate-400 block mb-1 text-xs">客户姓名*</label><input type="text" id="custName" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-sm text-white"></div>
@@ -857,14 +857,15 @@ function dbSaveClient(client) {
 }
 
 // ---- 客户状态：由工作记录决定（取日期最新的一条工作的状态）----
-const JOB_STATUSES = ['Inquiry 咨询中', 'Quote 报价中', 'Confirmed 客人已确认', 'Scheduled 已预约', 'Completed 已完工', 'Warranty 售后/争议中', 'NoResponse 未回应'];
+const JOB_STATUSES = ['Inquiry 咨询中', 'Quote 报价中', 'Scheduled 已预约', 'Completed 已完工', 'Warranty 售后/争议中', 'NoResponse 未回应'];
 function deriveClientStatus(jobs) {
   if (!jobs || jobs.length === 0) return 'Inquiry 咨询中';
   let best = jobs[0];
   jobs.forEach(j => { if ((j.date || '') >= (best.date || '')) best = j; });
   return best.status || 'Completed 已完工';
 }
-function statusZh(st) { return String(st || '').replace(/^[A-Za-z]+\s+/, ''); }
+function statusZh(st) { const z = String(st || '').replace(/^[A-Za-z]+\s+/, ''); return z === '客人已确认' ? '已预约' : z; }   // v14.17：旧的“已确认”都显示成“已预约”
+function normStatus(st) { return String(st || '').startsWith('Confirmed') ? 'Scheduled 已预约' : (st || ''); }
 // ---- v14.1：状态只往前走（咨询中 → 已报价 → 已确认 → 已预约 → 已完工；售后/争议中不会被自动改）----
 const STATUS_RANK = ['Inquiry', 'Quote', 'Confirmed', 'Scheduled', 'Completed', 'Warranty', 'NoResponse'];   // v14.14：未回应排在最后，自动推进逻辑不会改它
 function statusRank(st) {
@@ -918,7 +919,7 @@ function statusBadgeClass(status) {
   const base = 'text-xs px-2.5 py-1 rounded-full border font-medium ';
   if ((status || '').startsWith('Inquiry')) return base + 'bg-violet-500/20 text-violet-300 border-violet-500/30';
   if ((status || '').startsWith('Quote')) return base + 'bg-amber-500/20 text-amber-300 border-amber-500/30';
-  if ((status || '').startsWith('Confirmed')) return base + 'bg-teal-500/20 text-teal-300 border-teal-500/30';
+  if ((status || '').startsWith('Confirmed')) return base + 'bg-sky-500/20 text-sky-300 border-sky-500/30';
   if ((status || '').startsWith('Scheduled')) return base + 'bg-sky-500/20 text-sky-300 border-sky-500/30';
   if ((status || '').startsWith('Warranty')) return base + 'bg-rose-500/20 text-rose-300 border-rose-500/30';
   if ((status || '').startsWith('NoResponse')) return base + 'bg-slate-500/20 text-slate-300 border-slate-500/40';
@@ -1073,18 +1074,18 @@ const QE_AREAS = ['Kitchen', 'Living room', 'Dining room', 'Bedroom', 'Master be
 const QE_WORDS = ['Open', 'Fixed', 'Sliding door', 'Top', 'Bottom', 'Left', 'Right', 'Mid'];
 function qeState(job, zs) { const q = QE[job.id] = QE[job.id] || { zone: '', words: '', edge: '', w: '', h: '', qty: 1 }; if (!zs.some(z => z.id === q.zone)) q.zone = zs[zs.length - 1].id; return q; }
 function qeHtml(job, zs) {
-  const q = qeState(job, zs), id = job.id, base = 'bg-slate-700 text-slate-100';
-  const chip = (cls, onclick, t) => `<button type="button" onclick="${onclick}" class="shrink-0 px-2.5 h-8 rounded-full text-xs whitespace-nowrap ${cls}">${t}</button>`;
+  const q = qeState(job, zs), id = job.id, zn = (zs.find(z => z.id === q.zone) || {}).name || '';
+  if (!q.open) return `<div id="qe_${id}" class="sticky bottom-0 z-10"><button type="button" onclick="qeToggle('${id}')" class="w-full h-11 px-3 rounded-xl bg-sky-600 text-white font-bold text-sm shadow-lg text-left truncate">＋ 快速录入 · ${escapeHtml(zn)}${q.words ? ' · ' + escapeHtml(q.words) : ''}</button></div>`;
+  const base = 'bg-slate-700 text-slate-100', chip = (cls, onclick, t) => `<button type="button" onclick="${onclick}" class="shrink-0 px-2.5 h-8 rounded-full text-xs whitespace-nowrap ${cls}">${t}</button>`;
   const num = (fid, val, ph, ek, cls) => `<input id="qe_${fid}_${id}" type="number" inputmode="numeric" value="${val}" placeholder="${ph}" enterkeyhint="${ek}" oninput="qeSet('${id}','${fid}',this.value,true)" onkeydown="qeKey(event,'${id}','${fid}')" class="${cls} min-w-0 h-10 bg-slate-800 border border-slate-700 rounded p-1.5 text-sm text-white font-mono">`;
   return `<div id="qe_${id}" class="sticky bottom-0 z-10 bg-slate-900 border border-sky-500/50 rounded-xl p-2 space-y-1.5 shadow-lg">
-    <div class="flex gap-1.5 items-center"><span class="text-[11px] text-sky-300 shrink-0">区域</span><select onchange="qeSet('${id}','zone',this.value)" class="min-w-0 flex-1 h-9 bg-slate-800 border border-slate-700 rounded p-1 text-xs text-white">${zs.map(z => `<option value="${z.id}"${z.id === q.zone ? ' selected' : ''}>${escapeHtml(z.name || '')}</option>`).join('')}</select></div>
-    <div class="flex gap-1.5 overflow-x-auto pb-0.5"><span class="text-[11px] text-slate-400 self-center shrink-0">新区域</span>${QE_AREAS.map(a => chip('bg-sky-900/60 text-sky-200', `qeNewZone('${id}','${a}')`, '+ ' + a)).join('')}</div>
+    <div class="flex gap-1.5 items-center"><select onchange="qeSet('${id}','zone',this.value)" class="min-w-0 flex-1 h-9 bg-slate-800 border border-slate-700 rounded p-1 text-xs text-white">${zs.map(z => `<option value="${z.id}"${z.id === q.zone ? ' selected' : ''}>${escapeHtml(z.name || '')}</option>`).join('')}</select><select onchange="if(this.value){qeNewZone('${id}',this.value)}" class="w-[6.5rem] shrink-0 h-9 bg-slate-800 border border-sky-700/60 rounded p-1 text-xs text-sky-200"><option value="">＋新区域</option>${QE_AREAS.map(a => `<option value="${a}">${a}</option>`).join('')}</select><button type="button" onclick="qeToggle('${id}')" class="shrink-0 h-9 px-2.5 rounded bg-slate-700 text-slate-200 text-xs">收起</button></div>
     <div class="flex gap-1.5 items-center"><input id="qe_words_${id}" type="text" value="${escapeHtml(q.words)}" placeholder="名称：点下面的词，或直接输入" oninput="qeSet('${id}','words',this.value,true)" class="min-w-0 flex-1 h-9 bg-slate-800 border border-slate-700 rounded p-1.5 text-xs text-white">${chip('bg-slate-700 text-rose-300', `qeSet('${id}','words','')`, '清除')}</div>
-    <div class="flex gap-1.5 overflow-x-auto pb-0.5">${QE_WORDS.map(w => chip(base, `qeWord('${id}','${w}')`, w)).join('')}</div>
-    <div class="flex gap-1.5 items-center overflow-x-auto"><span class="text-[11px] text-slate-400 shrink-0">直边</span>${[['', '无'], ['bottom', '下'], ['top', '上'], ['left', '左'], ['right', '右']].map(([v, t]) => chip(q.edge === v ? 'bg-amber-600 text-white' : base, `qeSet('${id}','edge','${v}')`, t)).join('')}</div>
-    <div class="flex gap-1.5 items-center">${num('w', q.w, '宽 mm', 'next', 'flex-1')}${num('h', q.h, '高 mm', 'done', 'flex-1')}${num('qty', q.qty, '数量', 'done', 'w-14')}<button type="button" onclick="qeAdd('${id}')" class="shrink-0 h-10 px-3 rounded bg-sky-600 text-white text-sm font-bold">+ 加入</button></div>
+    <div class="flex gap-1.5 overflow-x-auto">${QE_WORDS.map(w => chip(base, `qeWord('${id}','${w}')`, w)).join('')}</div>
+    <div class="flex gap-1 items-center">${num('w', q.w, '宽', 'next', 'flex-1')}${num('h', q.h, '高', 'done', 'flex-1')}${num('qty', q.qty, '数量', 'done', 'w-11')}<select onchange="qeSet('${id}','edge',this.value,true)" class="w-[3.6rem] shrink-0 h-10 rounded p-1 text-xs ${q.edge ? 'bg-amber-600 text-white' : 'bg-slate-800 text-slate-200'} border border-slate-700"><option value="">直边</option>${[['bottom', '下'], ['top', '上'], ['left', '左'], ['right', '右']].map(([v, t]) => `<option value="${v}"${q.edge === v ? ' selected' : ''}>${t}</option>`).join('')}</select><button type="button" onclick="qeAdd('${id}')" class="shrink-0 h-10 px-3 rounded bg-sky-600 text-white text-sm font-bold">加入</button></div>
   </div>`;
 }
+function qeToggle(id) { const j = modalJob(id), zs = j && jobZones(j); if (!zs) return; const q = qeState(j, zs); q.open = !q.open; qeRefresh(id); if (q.open) qeFocus(id, 'w'); }
 function qeRefresh(id) { const j = modalJob(id), zs = j && jobZones(j), el = document.getElementById('qe_' + id); if (zs && el) el.outerHTML = qeHtml(j, zs); }
 function qeSet(id, k, v, quiet) { const j = modalJob(id), zs = j && jobZones(j); if (!zs) return; const q = qeState(j, zs); q[k] = k === 'qty' ? (Number(v) || 1) : v; if (!quiet) qeRefresh(id); }
 function qeWord(id, w) { const j = modalJob(id), zs = j && jobZones(j); if (!zs) return; const q = qeState(j, zs); q.words = (q.words + ' ' + w).trim(); const el = document.getElementById('qe_words_' + id); if (el) el.value = q.words; }
@@ -1290,7 +1291,7 @@ async function syncToCloud(showAlert = false) {
     else if ((settingsOut.updatedAt || 0) > csUp) settingsCloudChanged = true;
 
     if (!fileId || m.cloudChanged || settingsCloudChanged) {
-      const fileContent = JSON.stringify({ version: 'v14.16', updatedAt: new Date().toISOString(), clients: m.merged, deleted: m.del, settings: settingsOut });
+      const fileContent = JSON.stringify({ version: 'v14.17', updatedAt: new Date().toISOString(), clients: m.merged, deleted: m.del, settings: settingsOut });
       let up;
       if (fileId) {
         up = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`, {
@@ -1881,7 +1882,7 @@ async function openStorage() {
   <div class="pt-2 border-t border-slate-700 space-y-2"><div class="text-xs text-slate-400">照片清理（删除后无法恢复，同步后 Drive 上的备份也会少掉这些照片。客户资料、尺寸、报价、发票不会删。第一次清理前，先 Export 备份一次）</div>
     ${grp('A', '① 没成交，报价有效期已过', `状态是咨询中、已报价或未回应，报价日期加有效天数（默认 ${PHOTO_DAYS_QUOTE} 天）已过；没出过报价的，从建档日起算 ${PHOTO_DAYS_QUOTE} 天`, g.A)}
     ${grp('B', `② 已完工 ${PHOTO_DAYS_DONE} 天以上`, `开发票满 ${PHOTO_DAYS_DONE} 天，状态不是“售后/争议中”`, g.B)}
-    <div class="text-[11px] text-slate-500">一个客户有多个工作时，所有工作都满足条件才会列出。已确认、已预约、售后/争议中的客户不会出现。</div></div>`;
+    <div class="text-[11px] text-slate-500">一个客户有多个工作时，所有工作都满足条件才会列出。已预约、售后/争议中的客户不会出现。</div></div>`;
   if (accessToken) loadDriveUsage();
 }
 async function loadDriveUsage() {
@@ -2073,7 +2074,7 @@ function renderPlannerBody() {
   const dm = (x) => x.slice(8, 10) + '/' + x.slice(5, 7);
   el.innerHTML = `<table class="w-full text-xs text-slate-300"><thead><tr class="text-slate-500"><th class="text-left font-normal pb-1">周</th><th class="text-right font-normal">需要</th><th class="text-right font-normal">已预约</th><th class="text-right font-normal">缺口</th>${X > 0 ? '<th class="text-right font-normal">放入后</th>' : ''}</tr></thead><tbody>`
     + rows.map((r, i) => `<tr class="border-t border-slate-700"><td class="py-1.5">${dm(r.ws)} – ${dm(r.we)}${i === rec ? ' <span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300">建议放这周</span>' : ''}</td>` + (r.rest ? `<td colspan="${X > 0 ? 4 : 3}" class="text-right text-slate-500">休息</td>` : `<td class="text-right font-mono">${salesMoney(r.need)}</td><td class="text-right font-mono">${salesMoney(r.booked)}</td><td class="text-right font-mono ${r.gap > 0.005 ? 'text-amber-300' : 'text-emerald-300'}">${r.gap > 0.005 ? salesMoney(r.gap) : '已排满'}</td>` + (X > 0 ? `<td class="text-right font-mono">${r.gap >= X ? salesMoney(r.gap - X) : '超出 ' + salesMoney(X - r.gap)}</td>` : '')) + '</tr>').join('') + '</tbody></table>'
-    + `<p class="text-[11px] text-slate-500 mt-2 leading-relaxed">需要 = 到那周结束累计应完成 − 已完成和更早已预约的；缺口 = 需要 − 那周已预约。已预约只算状态是“已确认/已预约”并且填了施工日期的工作。前面周的缺口没排满，会滚到后面的周。${X > 0 ? '“建议放这周”：缺口够放下新活一半以上的第一周，没有就选缺口最大的周。' : ''}</p>`;
+    + `<p class="text-[11px] text-slate-500 mt-2 leading-relaxed">需要 = 到那周结束累计应完成 − 已完成和更早已预约的；缺口 = 需要 − 那周已预约。已预约只算状态是“已预约”并且填了施工日期的工作。前面周的缺口没排满，会滚到后面的周。${X > 0 ? '“建议放这周”：缺口够放下新活一半以上的第一周，没有就选缺口最大的周。' : ''}</p>`;
 }
 function targetHistoryHtml(clients, today) {   // 过去的周和月：按“当时有效的目标”评价
   const fyNow = tgtFyYear(today), es = tgtEntries(fyNow); if (!es.length) return '';
@@ -2251,7 +2252,7 @@ async function renderQuoteList() {
   rows.forEach(r => { const d = r.qd || '0000-00-00', key = invView.group === 'week' ? weekStartISO(d) : d.slice(0, 7); (groups[key] = groups[key] || []).push(r); });
   const label = (k) => invView.group === 'week' ? `${dm(k)} – ${formatDateNZ(isoAddDays(k, 6))}` : `${k.slice(0, 4)} 年 ${Number(k.slice(5, 7))} 月`;
   const chip = { active: 'bg-sky-500/20 text-sky-300 border-sky-500/40', expired: 'bg-slate-500/20 text-slate-300 border-slate-500/40', booked: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40', noresp: 'bg-slate-600/30 text-slate-400 border-slate-500/40', invoiced: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' };
-  const txt = { active: '有效中', expired: '已过期', booked: '已确认/已预约', noresp: '未回应', invoiced: '已开发票' };
+  const txt = { active: '有效中', expired: '已过期', booked: '已预约', noresp: '未回应', invoiced: '已开发票' };
   body.innerHTML = Object.keys(groups).sort().reverse().map((k, gi) => {
     const arr = groups[k];
     const cards = arr.map(({ c, j, qt, qd, exp, state, total }) => `<div class="bg-slate-900 border border-slate-700 rounded-xl p-3 space-y-1.5">
@@ -2819,7 +2820,7 @@ function renderDashGroups(clients, today, one) {
   };
   fill('dashInquiry', 'dashInqCount', inq, '没有咨询中的工作');
   fill('dashQuotes', 'dashQuoCount', quo, '没有已报价的工作');
-  fill('dashBooked', 'dashBookCount', book, '没有已确认或已预约的工作');
+  fill('dashBooked', 'dashBookCount', book, '没有已预约的工作');
   const nExp = quo.filter(x => x.expired).length, allBtn = document.getElementById('dashQuoAllNoResp');
   if (allBtn) { allBtn.classList.toggle('hidden', !nExp); allBtn.textContent = `全部过期的标为未回应（${nExp}）`; }
 }
@@ -3596,7 +3597,7 @@ async function renderJobsList() {
     const visible = filtered.filter(c => {
       if (clientFilter === 'all') return true;
       if (clientFilter === 'Unpaid') return (c.jobs || []).some(j => { const p = payInfo(j); return p && p.out > 0.005; });
-      return (c.status || '').startsWith(clientFilter);
+      return clientFilter === 'Scheduled' ? /^(Scheduled|Confirmed)/.test(c.status || '') : (c.status || '').startsWith(clientFilter);
     });
     const sortMode = (document.getElementById('clientSort') || {}).value || 'priority';
     const prio = new Map(); if (sortMode === 'priority') visible.forEach(c => prio.set(String(c.id), clientPriority(c, today)));
@@ -3654,7 +3655,7 @@ async function renderJobsList() {
       if (c.address || c.suburb) { const a = createSafeElement('a', 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-600 text-white', '🗺️ 导航'); a.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(addr); a.target = '_blank'; a.rel = 'noopener'; a.onclick = stop; act.appendChild(a); }
       const eb = createSafeElement('button', 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-600 text-white', '📧 邮件'); eb.onclick = (e) => { stop(e); quickEmail(c.id); }; act.appendChild(eb);
       const sel = document.createElement('select'); sel.className = 'bg-slate-900 border border-slate-600 rounded-lg text-xs text-white px-1.5 py-1';
-      JOB_STATUSES.forEach(st => { const o = document.createElement('option'); o.value = st; o.textContent = statusZh(st); if ((c.status || '') === st) o.selected = true; sel.appendChild(o); });
+      JOB_STATUSES.forEach(st => { const o = document.createElement('option'); o.value = st; o.textContent = statusZh(st); if (normStatus(c.status) === st) o.selected = true; sel.appendChild(o); });
       sel.onclick = stop; sel.onchange = () => quickSetStatus(c.id, sel.value); act.appendChild(sel);
       card.appendChild(top); card.appendChild(mid); card.appendChild(gl); card.appendChild(act); card.appendChild(btm);
       frag.appendChild(card);
@@ -3862,7 +3863,7 @@ function renderClientJobsList() {
         <div><label class="text-[10px] text-slate-400 block">施工日期（未定可留空）</label><input type="date" value="${job.date || ''}" oninput="updateJobField('${job.id}', 'date', this.value)" class="w-full bg-slate-800 border border-slate-700 rounded-lg p-1.5 text-xs text-white"></div>
         <div><label class="text-[10px] text-slate-400 block">开始时间（可留空）</label><input type="time" value="${job.time || ''}" oninput="updateJobField('${job.id}', 'time', this.value)" class="w-full bg-slate-800 border border-slate-700 rounded-lg p-1.5 text-xs text-white"></div>
         <div><label class="text-[10px] text-slate-400 block">价格 $（不含 GST）</label><input type="number" step="0.01" value="${job.price || ''}" oninput="updateJobField('${job.id}', 'price', this.value)" class="w-full bg-slate-800 border border-slate-700 rounded-lg p-1.5 text-xs text-white font-mono"></div>
-        <div><label class="text-[10px] text-slate-400 block">状态</label><select onchange="updateJobField('${job.id}', 'status', this.value)" class="w-full bg-slate-800 border border-slate-700 rounded-lg p-1.5 text-xs text-white">${JOB_STATUSES.map(st => `<option value="${st}"${(job.status || 'Completed 已完工') === st ? ' selected' : ''}>${statusZh(st)}</option>`).join('')}</select></div>
+        <div><label class="text-[10px] text-slate-400 block">状态</label><select onchange="updateJobField('${job.id}', 'status', this.value)" class="w-full bg-slate-800 border border-slate-700 rounded-lg p-1.5 text-xs text-white">${JOB_STATUSES.map(st => `<option value="${st}"${normStatus(job.status || 'Completed 已完工') === st ? ' selected' : ''}>${statusZh(st)}</option>`).join('')}</select></div>
       </div>
       ${jobGlassLineHtml(job)}
       ${panelsHtml(job)}
@@ -4235,14 +4236,14 @@ function optimizeRollLayout() {
       }
       if (!ok) { bad.push(`第 ${ri + 1} 行 ${label || ''} ${w}×${h}`); return; }
       glassArea += w * h * qty / 1e6;
-      for (let i = 0; i < qty; i++) pieces.push({ row: ri, key: ri + '#' + i, force: plan ? plan.force : optForce[ri + '#' + i], label, w, h, fw, fh, edge: plan ? edge : '', plan, border: plan ? picBorder(plan.side) : '' });
+      for (let i = 0; i < qty; i++) pieces.push({ row: ri, key: ri + '#' + i, force: plan ? plan.force : optForce[ri + '#' + i], label, w, h, fw, fh, edge: plan ? edge : '', plan, border: plan ? picBorder(plan.side) : '', flip: (film && film.adh) ? !((film.adh === 'up') === (method !== 'ladder')) : null, filmName: film ? film.name : '' });
     });
     const solveOn = optSolve(pieces, rollW + g, true), solveOff = optSolve(pieces, rollW + g, false);
     const best = rotate ? solveOn : solveOff;
     const placed = [];
     if (best) best.out.sort((a, b) => a.y - b.y || a.x - b.x).forEach((o, i) => {
       const gw = o.rot ? o.p.h : o.p.w, gh = o.rot ? o.p.w : o.p.h;
-      placed.push({ seq: i + 1, key: o.p.key, force: o.p.force, edge: o.p.edge, plan: o.p.plan, touch: o.x < 1e-6 ? 'L' : (Math.abs(o.x + o.w - (rollW + g)) < 1e-6 ? 'R' : ''), row: o.p.row, label: o.p.label, w: o.p.w, h: o.p.h, rot: o.rot, gx: o.x + m, gy: o.y + m, gw, gh, cx: o.x, cy: o.y, cw: gw + 2 * m, ch: gh + 2 * m });
+      placed.push({ seq: i + 1, key: o.p.key, force: o.p.force, edge: o.p.edge, plan: o.p.plan, flip: o.p.flip, filmName: o.p.filmName, touch: o.x < 1e-6 ? 'L' : (Math.abs(o.x + o.w - (rollW + g)) < 1e-6 ? 'R' : ''), row: o.p.row, label: o.p.label, w: o.p.w, h: o.p.h, rot: o.rot, gx: o.x + m, gy: o.y + m, gw, gh, cx: o.x, cy: o.y, cw: gw + 2 * m, ch: gh + 2 * m });
     });
     const lenOf = (r) => r ? Math.max(0, r.len - g) : 0;
     const L = lenOf(best), lenM = L / 1000, filmArea = lenM * rollW / 1000, wasteArea = Math.max(0, filmArea - glassArea);
@@ -4260,7 +4261,12 @@ function optimizeRollLayout() {
     }
     const nForce = Object.keys(optForce).length; if (nForce) cmp += `　✋ 已手动指定 ${nForce} 块的方向`;
     set('optCompare', cmp || '输入玻璃尺寸后，这里会对比旋转前后的用膜量');
-    { const el = document.getElementById('optEdgeInfo'), ps = placed.filter(q => q.plan); if (el) { el.classList.toggle('hidden', !ps.length); el.innerHTML = ps.length ? '<div class="font-bold text-amber-300 mb-1">直边安排（' + (method === 'ladder' ? '梯子切' : '地上切') + '）</div>' + ps.map(q => `<div class="mb-0.5">#${q.seq} ${escapeHtml(q.label || '')} ${q.w}×${q.h} · ${escapeHtml(edgeNote(q, method))}</div>`).join('') : ''; } }
+    { const el = document.getElementById('optEdgeInfo'); if (el) {
+      const fm = {}; placed.forEach(q => { if (q.filmName) fm[q.filmName] = q.flip; });
+      const fl = Object.keys(fm).map(n => fm[n] === null ? `<div class="text-slate-400">${escapeHtml(n)}：还没设置胶面朝向，翻面提醒不可用（设置 → 膜 → 胶面）</div>` : `<div class="${fm[n] ? 'text-yellow-300 font-bold' : 'text-slate-300'}">${escapeHtml(n)}：${fm[n] ? '⟲ 每片先翻面再卷' : '不用翻面，直接卷'}</div>`).join('');
+      const ps = placed.filter(q => q.plan);
+      el.classList.toggle('hidden', !fl && !ps.length);
+      el.innerHTML = (fl || ps.length) ? `<div class="font-bold text-amber-300 mb-1">起卷与翻面（${method === 'ladder' ? '梯子切' : '地上切'}）</div>${fl}${ps.length ? '<div class="mt-1.5 font-bold text-amber-300">直边安排</div>' + ps.map(q => `<div class="mb-0.5">#${q.seq} ${escapeHtml(q.label || '')} ${q.w}×${q.h} · ${escapeHtml(edgeNote(q, method))}</div>`).join('') : ''}` : ''; } }
     currentRenderData = { rollW, L, placed, m, g, glassArea, filmArea, wasteArea };
     const keep = optSelKey; optSel = null; optHlRow = null;
     optRender(currentRenderData);
@@ -4303,6 +4309,16 @@ function optRender(d) {
     if (m > 0) h += `<rect x="${X + p.cx}" y="${Y + p.cy}" width="${p.cw}" height="${p.ch}" fill="none" stroke="${col}" stroke-opacity=".8" stroke-dasharray="6 4" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
     h += `<rect data-seq="${p.seq}" data-row="${p.row}" x="${X + p.gx}" y="${Y + p.gy}" width="${p.gw}" height="${p.gh}" fill="${col}" fill-opacity=".88" stroke="#e2e8f0" stroke-opacity=".7" stroke-width="1" vector-effect="non-scaling-stroke" style="cursor:pointer"/>`;
     if (p.plan && p.touch) { const lx = X + (p.touch === 'L' ? p.cx : p.cx + p.cw); h += `<line x1="${lx}" y1="${Y + p.cy}" x2="${lx}" y2="${Y + p.cy + p.ch}" stroke="#f59e0b" stroke-width="4" vector-effect="non-scaling-stroke" pointer-events="none"/>`; }
+    if (p.plan && p.touch) {   // 起卷箭头：从起卷的那条边，指向开口
+      const hd = Math.max(Math.min(p.gw, p.gh) * 0.07, 7 * u), c2 = '#fde047', stl = `stroke="${c2}" stroke-width="2.5" vector-effect="non-scaling-stroke" pointer-events="none"`;
+      let ax1, ay1, ax2, ay2;
+      if (p.edge === 'left' || p.edge === 'right') { ax1 = ax2 = X + p.gx + p.gw * 0.18; ay1 = Y + p.gy + p.gh * 0.12; ay2 = Y + p.gy + p.gh * 0.88; }
+      else { const xl = X + p.gx + p.gw * 0.1, xr = X + p.gx + p.gw * 0.9, startL = (p.edge === 'bottom') === (p.touch === 'L'); ay1 = ay2 = Y + p.gy + p.gh * 0.84; ax1 = startL ? xl : xr; ax2 = startL ? xr : xl; }
+      const dx = Math.sign(ax2 - ax1), dy = Math.sign(ay2 - ay1);
+      h += `<line x1="${ax1}" y1="${ay1}" x2="${ax2 - dx * hd}" y2="${ay2 - dy * hd}" ${stl}/><polygon points="${ax2},${ay2} ${ax2 - dx * hd + dy * hd * 0.55},${ay2 - dy * hd + dx * hd * 0.55} ${ax2 - dx * hd - dy * hd * 0.55},${ay2 - dy * hd - dx * hd * 0.55}" fill="${c2}" pointer-events="none"/><circle cx="${ax1}" cy="${ay1}" r="${hd * 0.4}" fill="${c2}" pointer-events="none"/>`;
+      const tfs = Math.min(hd * 2, p.gh / 6); h += `<g class="optTxt" data-fs="${tfs.toFixed(2)}" pointer-events="none"><text x="${(p.edge === 'left' || p.edge === 'right') ? ax1 + hd : ax1}" y="${(p.edge === 'left' || p.edge === 'right') ? ay1 : ay1 - hd * 1.3}" font-size="${tfs}" fill="${c2}" font-weight="700" text-anchor="${(p.edge === 'left' || p.edge === 'right') ? 'start' : 'middle'}" dominant-baseline="middle">起卷</text></g>`;
+    }
+    if (p.flip) { const r = Math.min(Math.max(Math.min(p.gw, p.gh) * 0.1, 8 * u), 22 * u, Math.min(p.gw, p.gh) * 0.22), bx = X + p.gx + p.gw - r * 1.3, by = Y + p.gy + r * 1.3; h += `<g pointer-events="none"><circle cx="${bx}" cy="${by}" r="${r}" fill="#fde047" stroke="#713f12" stroke-width="1" vector-effect="non-scaling-stroke"/><text x="${bx}" y="${by}" font-size="${r * 1.25}" font-weight="700" fill="#713f12" text-anchor="middle" dominant-baseline="central">翻</text></g>`; }
     const l1 = `#${p.seq} ${p.label}`.trim(), l2 = `${p.w}×${p.h}${p.rot ? ' ↻' : ''}${p.plan ? ' 直' + EDGE_ZH[p.edge] : p.force ? ' ✋' : ''}`;
     const chars = Math.max(l1.length, l2.length, 3);
     const fs = Math.min(p.gw * 0.9 / (chars * 0.58), p.gh / 3.2, 18 * u * 3);
