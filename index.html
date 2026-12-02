@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="TintPro">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>TintPro Manager v14.18 Pro - Light & Salt / Bayview Edition</title>
+<title>TintPro Manager v14.19 Pro - Light & Salt / Bayview Edition</title>
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <script src="https://unpkg.com/lucide@1.61.0"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -85,7 +85,7 @@
       </div>
       <div class="min-w-0">
         <h1 class="text-sm md:text-base font-bold text-white flex items-center gap-1.5 md:gap-2 whitespace-nowrap">
-          TintPro<span class="hidden md:inline"> Manager</span> <span class="text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30">v14.18<span class="hidden md:inline"> Pro</span></span>
+          TintPro<span class="hidden md:inline"> Manager</span> <span class="text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30">v14.19<span class="hidden md:inline"> Pro</span></span>
         </h1>
         <p class="hidden md:block text-[11px] text-slate-400">Light and Salt Ltd t/a Bayview Window Tinting</p>
       </div>
@@ -1200,6 +1200,75 @@ async function depEmailFromDoc() { const { c, j } = await depLoad(); if (!j) ret
 async function depPayFromDoc() { if (depDocCtx) openPaymentModal(depDocCtx.clientId, depDocCtx.jobId); }
 async function depEditFromDoc() { if (depDocCtx) openDepositByIds(depDocCtx.clientId, depDocCtx.jobId, true); }
 
+// ---- v14.19：按“区域 → 名称 → 宽 → 高”一块一块录入 ----
+const ER = {}, CURZ = {}; let NAME_TOP = [], NAME_LOADED = false;
+const EDGE_CYCLE = ['', 'bottom', 'top', 'left', 'right'], EDGE_BTN = 'shrink-0 h-8 px-2 rounded text-xs whitespace-nowrap', NAME_DEFAULTS = ['Open panel', 'Fixed panel', 'Sliding door top', 'Sliding door bottom', 'Open top', 'Fixed top', 'Mid top', 'Mid bottom'];
+function erState(id) { return ER[id] = ER[id] || { name: '', edge: '', w: '', h: '', qty: 1, last: '' }; }
+function curZoneOf(job, zs) {   // 当前区域：点过的按点的；新工作默认最后一个区域；已有尺寸的多区域工作先看“全部”
+  const c = CURZ[job.id]; if (c === '*' || (c && zs.some(z => z.id === c))) return c;
+  const any = (job.panels || []).some(p => Number(p.w) > 0 && Number(p.h) > 0);
+  return (zs.length === 1 || !any) ? zs[zs.length - 1].id : '*';
+}
+function setCurZone(id, zid) { CURZ[id] = zid; renderClientJobsList(); }
+function toggleZoneAdd(id) { const el = document.getElementById('zadd_' + id); if (el) el.classList.toggle('hidden'); }
+function uniqueZoneName(zs, base) {   // 同名的自动编号：已有一个没编号的，先改成 “X 1”，新的叫 “X 2”
+  const b = base.toLowerCase(), same = zs.filter(z => { const t = String(z.name || '').trim().toLowerCase(); return t === b || (t.startsWith(b + ' ') && /^\d+$/.test(t.slice(b.length + 1))); });
+  if (!same.length) return base;
+  const bare = same.find(z => String(z.name || '').trim().toLowerCase() === b); if (bare && same.length === 1) bare.name = base + ' 1';
+  return base + ' ' + (same.length + 1);
+}
+function zoneAddNamed(jobId, name) {
+  const j = modalJob(jobId), zs = j && jobZones(j); name = String(name || '').trim(); if (!zs || !name) return;
+  const used = (z) => (j.panels || []).some(p => panelZoneId(p, zs) === z.id && (p.label || Number(p.w) > 0 || Number(p.h) > 0));
+  const spare = zs.find(z => !used(z) && /^area [a-z]$/i.test(String(z.name || '').trim()));   // 还没用过的默认区域：直接改名，不多出一个空区域
+  let z;
+  if (spare) { z = spare; z.name = uniqueZoneName(zs.filter(x => x !== z), name); }
+  else { z = { id: newZoneId(), name: uniqueZoneName(zs, name), active: true }; j.zones.push(z); }
+  CURZ[jobId] = z.id; clientModalDirty = true; renderClientJobsList(); autoSaveClientModal(); erFocus(jobId, 'n');
+}
+function erChipsHtml(id) {
+  const q = erState(id), names = NAME_TOP.slice(0, 10); NAME_DEFAULTS.forEach(n => { if (names.length < 8 && !names.includes(n)) names.push(n); });
+  const c = (cls, t, data) => `<button type="button" ${data} onclick="erPick('${id}',this.dataset.n)" class="shrink-0 px-3 h-9 rounded-full text-xs whitespace-nowrap ${cls}">${escapeHtml(t)}</button>`;
+  return (q.last ? c('bg-sky-700 text-white', '同上 · ' + q.last, `data-n="${escapeHtml(q.last)}"`) : '') + names.map(n => c('bg-slate-700 text-slate-100', n, `data-n="${escapeHtml(n)}"`)).join('');
+}
+function erHtml(job) {
+  const id = job.id, q = erState(id), inp = (fid, val, ph, ek, cls, type) => `<input id="er_${fid}_${id}" type="${type}" ${type === 'number' ? 'inputmode="numeric"' : ''} value="${escapeHtml(String(val))}" placeholder="${ph}" enterkeyhint="${ek}" oninput="erSet('${id}','${fid}',this.value)" onkeydown="erKey(event,'${id}','${fid}')" class="${cls} min-w-0 bg-slate-800 border border-slate-700 rounded p-1.5 text-white ${type === 'number' ? 'font-mono text-sm' : 'text-sm'}">`;
+  if (NAME_LOADED === false) { NAME_LOADED = true; refreshNameFreq().then(() => document.querySelectorAll('[data-erchips]').forEach(el => { el.innerHTML = erChipsHtml(el.dataset.erchips); })); }
+  return `<div id="er_${id}" class="rounded-lg border border-sky-500/60 bg-slate-900 p-1.5 space-y-1.5">
+    <div class="text-[11px] text-sky-300">新增一块</div>
+    <div data-erchips="${id}" class="flex gap-1.5 overflow-x-auto pb-0.5">${erChipsHtml(id)}</div>
+    <div class="flex gap-1.5 items-center">${inp('n', q.name, '名称（点上面的，或输入）', 'next', 'flex-1 h-10', 'text')}<button type="button" id="er_e_${id}" onclick="erEdge(this,'${id}')" class="${EDGE_BTN} h-10 ${q.edge ? 'bg-amber-600 text-white' : 'bg-slate-700 text-slate-300'}">${q.edge ? '直' + EDGE_ZH[q.edge] : '直边'}</button></div>
+    <div class="flex gap-1.5 items-center">${inp('w', q.w, '宽', 'next', 'flex-1 h-10', 'number')}${inp('h', q.h, '高', 'done', 'flex-1 h-10', 'number')}<button type="button" onclick="erQty(this,'${id}')" class="${EDGE_BTN} h-10 bg-slate-700 text-slate-100">×${q.qty}</button><button type="button" onclick="erAdd('${id}')" class="shrink-0 h-10 px-3 rounded bg-sky-600 text-white text-sm font-bold">加入</button></div>
+  </div>`;
+}
+function erSet(id, k, v) { erState(id)[k] = v; }
+function erPick(id, name) { const q = erState(id); q.name = name; const el = document.getElementById('er_n_' + id); if (el) el.value = name; erFocus(id, 'w'); }
+function erFocus(id, f) { const el = document.getElementById('er_' + f + '_' + id); if (el) { el.focus(); try { el.scrollIntoView({ block: 'nearest' }); } catch (e) {} } }
+function erKey(ev, id, f) { if (ev.key !== 'Enter') return; ev.preventDefault(); if (f === 'n') erFocus(id, 'w'); else if (f === 'w') erFocus(id, 'h'); else erAdd(id); }
+function erEdge(btn, id) { const q = erState(id); q.edge = EDGE_CYCLE[(EDGE_CYCLE.indexOf(q.edge || '') + 1) % EDGE_CYCLE.length]; btn.textContent = q.edge ? '直' + EDGE_ZH[q.edge] : '直边'; btn.className = EDGE_BTN + ' h-10 ' + (q.edge ? 'bg-amber-600 text-white' : 'bg-slate-700 text-slate-300'); }
+function erQty(btn, id) { const q = erState(id); q.qty = (Number(q.qty) || 1) % 4 + 1; btn.textContent = '×' + q.qty; }
+function cyclePanelEdge(btn, jobId, pid) {
+  const j = modalJob(jobId), p = j && (j.panels || []).find(x => x.id === pid); if (!p) return;
+  const nx = EDGE_CYCLE[(EDGE_CYCLE.indexOf(p.edge || '') + 1) % EDGE_CYCLE.length]; if (nx) p.edge = nx; else delete p.edge;
+  clientModalDirty = true; btn.textContent = nx ? '直' + EDGE_ZH[nx] : '直边'; btn.className = EDGE_BTN + ' ' + (nx ? 'bg-amber-600 text-white' : 'bg-slate-700 text-slate-300'); autoSaveClientModal();
+}
+function erAdd(id) {
+  const j = modalJob(id), zs = j && jobZones(j); if (!zs) return; const q = erState(id), zid = curZoneOf(j, zs);
+  if (zid === '*') { showToast('先在上面点一个区域', true); return; }
+  const w = Number(q.w) || 0, h = Number(q.h) || 0;
+  if (!(w > 0 && h > 0)) { showToast('请填宽和高', true); erFocus(id, w > 0 ? 'h' : 'w'); return; }
+  const pn = { id: newPanelId(), label: String(q.name || '').trim(), w, h, qty: Math.max(1, Number(q.qty) || 1), zone: zid }; if (q.edge) pn.edge = q.edge;
+  j.panels = (j.panels || []).filter(p => !(panelZoneId(p, zs) === zid && !p.label && !(Number(p.w) > 0) && !(Number(p.h) > 0)));   // 去掉这个区域里的空白占位行
+  j.panels.push(pn);
+  if (pn.label) q.last = pn.label;
+  q.name = ''; q.w = ''; q.h = ''; q.qty = 1; q.edge = '';
+  clientModalDirty = true; syncJobQuote(j); renderClientJobsList(); autoSaveClientModal(); erFocus(id, 'n');   // 每加一块马上存，不等定时保存
+}
+async function refreshNameFreq() {
+  try { const m = {}; (await dbGetAllClients()).forEach(c => (c.jobs || []).forEach(j => (j.panels || []).forEach(p => { const n = String(p.label || '').trim(); if (n) m[n] = (m[n] || 0) + 1; })));
+    NAME_TOP = Object.keys(m).sort((a, b) => m[b] - m[a]).slice(0, 10); } catch (e) { console.error('nameFreq', e); }
+}
+
 function dbDeleteClient(id) {
   return new Promise((resolve) => {
     if (!db) { resolve(); return; }
@@ -1383,7 +1452,7 @@ async function syncToCloud(showAlert = false) {
     else if ((settingsOut.updatedAt || 0) > csUp) settingsCloudChanged = true;
 
     if (!fileId || m.cloudChanged || settingsCloudChanged) {
-      const fileContent = JSON.stringify({ version: 'v14.18', updatedAt: new Date().toISOString(), clients: m.merged, deleted: m.del, settings: settingsOut });
+      const fileContent = JSON.stringify({ version: 'v14.19', updatedAt: new Date().toISOString(), clients: m.merged, deleted: m.del, settings: settingsOut });
       let up;
       if (fileId) {
         up = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`, {
@@ -2701,12 +2770,12 @@ function panelRowHtml(job, p, zs) {
   const sel = zs.length > 1 ? `<select onchange="movePanel('${job.id}','${p.id}',this.value)" class="w-20 bg-slate-800 border border-slate-700 rounded p-1.5 text-[11px] text-white">${zs.map(z => `<option value="${z.id}"${panelZoneId(p, zs) === z.id ? ' selected' : ''}>${escapeHtml(z.name || '')}</option>`).join('')}</select>` : '';
   const stripCb = `<label class="flex items-center gap-1 px-1.5 py-1 rounded text-xs whitespace-nowrap ${p.strip ? 'bg-amber-500/20 text-amber-300' : 'text-slate-400'}"><input type="checkbox" class="w-5 h-5" ${p.strip ? 'checked' : ''} onchange="setPanelStrip('${job.id}','${p.id}',this.checked)"> 除膜</label>`;
   const stepper = `<div class="flex items-center"><button type="button" onclick="stepPanelQty('${job.id}','${p.id}',-1)" class="w-8 h-8 rounded-l bg-slate-700 text-white text-base leading-none">−</button>${inp('qty', p.qty, '数量', 'w-11 text-center rounded-none h-8')}<button type="button" onclick="stepPanelQty('${job.id}','${p.id}',1)" class="w-8 h-8 rounded-r bg-slate-700 text-white text-base leading-none">+</button></div>`;
-  const edgeSel = `<select onchange="setPanelEdge('${job.id}','${p.id}',this.value)" class="w-24 bg-slate-800 border border-slate-700 rounded p-1.5 text-[11px] text-white">${[['', '无直边'], ['bottom', '直边·下'], ['top', '直边·上'], ['left', '直边·左'], ['right', '直边·右']].map(([v, t]) => `<option value="${v}"${(p.edge || '') === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
-  const more = `<button type="button" onclick="this.closest('[data-prow]').querySelector('[data-more]').classList.toggle('hidden')" class="shrink-0 h-8 px-2 rounded text-xs whitespace-nowrap ${p.edge || p.strip ? 'bg-sky-600/30 text-sky-300' : 'bg-slate-700 text-slate-200'}">${p.edge ? '直边·' + EDGE_ZH[p.edge] : p.strip ? '除膜' : '⋯'}</button>`;
+  const eb = `<button type="button" onclick="cyclePanelEdge(this,'${job.id}','${p.id}')" title="直边：点一下换下一个（无→下→上→左→右）" class="${EDGE_BTN} ${p.edge ? 'bg-amber-600 text-white' : 'bg-slate-700 text-slate-300'}">${p.edge ? '直' + EDGE_ZH[p.edge] : '直边'}</button>`;
+  const more = `<button type="button" onclick="this.closest('[data-prow]').querySelector('[data-more]').classList.toggle('hidden')" class="shrink-0 h-8 px-2 rounded text-xs whitespace-nowrap ${p.strip ? 'bg-sky-600/30 text-sky-300' : 'bg-slate-700 text-slate-200'}">${p.strip ? '除膜' : '⋯'}</button>`;
   return `<div data-prow data-pj="${job.id}" data-pz="${panelZoneId(p, zs)}" class="space-y-1 pb-1.5 border-b border-slate-700/40">
     <div class="flex gap-1.5 items-center">${inp('label', p.label, '名称（Open / Fixed …）', 'flex-1 min-w-0 h-9')}<button type="button" onclick="removePanel('${job.id}','${p.id}')" class="shrink-0 w-10 h-9 rounded bg-slate-700/60 text-rose-400 text-xl leading-none">×</button></div>
-    <div class="flex gap-1.5 items-center">${inp('w', p.w, '宽 mm', 'flex-1 min-w-0 h-9')}${inp('h', p.h, '高 mm', 'flex-1 min-w-0 h-9')}${stepper}${more}</div>
-    <div data-more class="hidden flex flex-wrap gap-1.5 items-center">${stripCb}${sel}${edgeSel}</div>
+    <div class="flex gap-1.5 items-center">${inp('w', p.w, '宽 mm', 'flex-1 min-w-0 h-9')}${inp('h', p.h, '高 mm', 'flex-1 min-w-0 h-9')}${stepper}${eb}${more}</div>
+    <div data-more class="hidden flex flex-wrap gap-1.5 items-center">${stripCb}${sel}</div>
   </div>`;
 }
 function panelsHtml(job) {
@@ -2715,21 +2784,26 @@ function panelsHtml(job) {
   if (!zs) {
     return `<div class="space-y-1 pt-1"><div class="flex flex-wrap justify-between items-center gap-1"><label class="text-[10px] text-slate-400">玻璃尺寸（宽 × 高 × 数量）· ${total}</label><div class="flex gap-1"><button type="button" onclick="addPanel('${job.id}')" class="px-2 py-0.5 bg-sky-600 text-white text-[11px] rounded">+ 添加</button><button type="button" onclick="convertToZones('${job.id}')" class="px-2 py-0.5 bg-slate-600 text-white text-[11px] rounded">📦 转为分区域</button><button type="button" onclick="openOptimizerForJob('${job.id}')" class="px-2 py-0.5 bg-indigo-600 text-white text-[11px] rounded">✂️ 裁膜排版</button></div></div>${ps.map(p => panelRowHtml(job, p, null)).join('')}</div>`;
   }
-  const block = (z) => {
-    const mine = ps.filter(p => panelZoneId(p, zs) === z.id), fold = zoneFolded(job, z, ps, zs), on = z.active !== false;
+  const id = job.id, cur = curZoneOf(job, zs), filled = (p) => p.label || Number(p.w) > 0 || Number(p.h) > 0;
+  const nOf = (z) => ps.filter(p => panelZoneId(p, zs) === z.id && filled(p)).reduce((a, p) => a + (Number(p.qty) || 1), 0);
+  const chip = (cls, onclick, t) => `<button type="button" onclick="${onclick}" class="shrink-0 px-3 h-9 rounded-full text-xs whitespace-nowrap ${cls}">${t}</button>`;
+  const tabs = `<div class="flex gap-1.5 overflow-x-auto pb-1">${chip(cur === '*' ? 'bg-sky-600 text-white font-bold' : 'bg-slate-700 text-slate-200', `setCurZone('${id}','*')`, '全部')}${zs.map(z => chip(z.id === cur ? 'bg-sky-600 text-white font-bold' : 'bg-slate-700 text-slate-100', `setCurZone('${id}','${z.id}')`, escapeHtml(z.name || '') + ' · ' + nOf(z))).join('')}${chip('bg-indigo-600 text-white', `toggleZoneAdd('${id}')`, '＋区域')}</div>`;
+  const addBox = `<div id="zadd_${id}" class="hidden rounded-lg border border-indigo-500/40 bg-slate-900 p-1.5 space-y-1.5"><div class="flex flex-wrap gap-1.5">${QE_AREAS.map(a => chip('bg-indigo-900/60 text-indigo-100', `zoneAddNamed('${id}','${a}')`, a)).join('')}</div><div class="flex gap-1.5"><input id="zadd_in_${id}" type="text" placeholder="自己输入区域名" onkeydown="if(event.key==='Enter'){event.preventDefault();zoneAddNamed('${id}',this.value)}" class="min-w-0 flex-1 h-9 bg-slate-800 border border-slate-700 rounded p-1.5 text-xs text-white"><button type="button" onclick="zoneAddNamed('${id}',document.getElementById('zadd_in_${id}').value)" class="shrink-0 h-9 px-3 rounded bg-indigo-600 text-white text-xs font-bold">添加</button></div></div>`;
+  const block = (z, one) => {
+    const mine = ps.filter(p => panelZoneId(p, zs) === z.id && filled(p)), fold = one ? false : zoneFolded(job, z, ps, zs), on = z.active !== false;
     const sized = mine.filter(p => Number(p.w) > 0 && Number(p.h) > 0), allStrip = sized.length > 0 && sized.every(p => p.strip);
     return `<div class="border border-slate-700 rounded-lg p-1.5 space-y-1 ${on ? '' : 'opacity-60'}">
       <div class="flex flex-wrap items-center gap-1">
-        <button type="button" onclick="toggleZoneFold('${job.id}','${z.id}')" class="text-slate-300 text-xs px-1">${fold ? '▸' : '▾'}</button>
-        <input type="text" value="${escapeHtml(z.name || '')}" oninput="updateZone('${job.id}','${z.id}','name',this.value)" class="flex-1 min-w-[6rem] bg-slate-800 border border-slate-700 rounded p-1 text-xs text-white font-bold">
+        ${one ? '' : `<button type="button" onclick="toggleZoneFold('${job.id}','${z.id}')" class="text-slate-300 text-xs px-1">${fold ? '▸' : '▾'}</button>`}
+        <input type="text" value="${escapeHtml(z.name || '')}" oninput="updateZone('${job.id}','${z.id}','name',this.value)" onchange="renderClientJobsList()" class="flex-1 min-w-[6rem] bg-slate-800 border border-slate-700 rounded p-1 text-xs text-white font-bold">
         <label class="flex items-center gap-1 text-[11px] ${on ? 'text-emerald-300' : 'text-slate-400'}"><input type="checkbox" ${on ? 'checked' : ''} onchange="updateZone('${job.id}','${z.id}','active',this.checked)"> 施工</label>
         <span id="zoneArea_${job.id}_${z.id}" class="text-[11px] text-slate-400">${panelAreaText(mine)}</span>${zoneFilmTagHtml(job, z)}
         <button type="button" onclick="setZoneStrip('${job.id}','${z.id}')" class="px-3 py-1.5 ${allStrip ? 'bg-amber-600' : 'bg-slate-600'} text-white text-xs rounded-lg">${allStrip ? '取消除膜' : '全部除膜'}</button>
-        <button type="button" onclick="addPanel('${job.id}','${z.id}')" class="px-3 py-1.5 bg-sky-600 text-white text-xs rounded-lg">+ 玻璃</button>
         ${zs.length > 1 ? `<button type="button" onclick="removeZone('${job.id}','${z.id}')" class="text-rose-400 text-[11px] px-1">删除区域</button>` : ''}
-      </div>${fold ? '' : mine.map(p => panelRowHtml(job, p, zs)).join('')}</div>`;
+      </div>${fold ? '' : mine.map(p => panelRowHtml(job, p, zs)).join('')}${one ? erHtml(job) : ''}</div>`;
   };
-  return `<div class="space-y-1 pt-1"><div class="flex flex-wrap justify-between items-center gap-1"><label class="text-[10px] text-slate-400">玻璃尺寸（按区域）· ${total}</label><div class="flex gap-1"><button type="button" onclick="addZone('${job.id}')" class="px-2 py-0.5 bg-sky-600 text-white text-[11px] rounded">+ 添加区域</button><button type="button" onclick="openOptimizerForJob('${job.id}')" class="px-2 py-0.5 bg-indigo-600 text-white text-[11px] rounded">✂️ 裁膜排版</button></div></div>${zs.map(block).join('')}${qeHtml(job, zs)}</div>`;
+  const body = cur === '*' ? zs.map(z => block(z, false)).join('') : block(zs.find(z => z.id === cur), true);
+  return `<div class="space-y-1 pt-1"><div class="flex flex-wrap justify-between items-center gap-1"><label class="text-[10px] text-slate-400">玻璃尺寸（按区域）· ${total}</label><button type="button" onclick="openOptimizerForJob('${job.id}')" class="px-2 py-0.5 bg-indigo-600 text-white text-[11px] rounded">✂️ 裁膜排版</button></div>${tabs}${addBox}${body}</div>`;
 }
 function modalJob(jobId) { return currentClientJobs.find(x => x.id === jobId); }
 function addPanel(jobId, zid) {
