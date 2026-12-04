@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="TintPro">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>TintPro Manager v14.19 Pro - Light & Salt / Bayview Edition</title>
+<title>TintPro Manager v14.21 Pro - Light & Salt / Bayview Edition</title>
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <script src="https://unpkg.com/lucide@1.61.0"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -85,7 +85,7 @@
       </div>
       <div class="min-w-0">
         <h1 class="text-sm md:text-base font-bold text-white flex items-center gap-1.5 md:gap-2 whitespace-nowrap">
-          TintPro<span class="hidden md:inline"> Manager</span> <span class="text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30">v14.19<span class="hidden md:inline"> Pro</span></span>
+          TintPro<span class="hidden md:inline"> Manager</span> <span class="text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30">v14.21<span class="hidden md:inline"> Pro</span></span>
         </h1>
         <p class="hidden md:block text-[11px] text-slate-400">Light and Salt Ltd t/a Bayview Window Tinting</p>
       </div>
@@ -178,6 +178,7 @@
         <label class="ml-auto flex items-center gap-1.5 text-slate-300 cursor-pointer select-none"><input type="checkbox" id="showArchivedChk" onchange="renderJobsList()" style="width:18px;height:18px;padding:0"><span id="showArchivedLbl">显示已归档</span></label>
         <select id="clientSort" onchange="renderJobsList()" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white"><option value="priority">优先级</option><option value="recent">最近修改</option><option value="name">姓名</option><option value="jobdate">工作日期</option></select>
       </div>
+      <div id="clientCountLine" class="text-[11px] text-slate-400"></div>
       <div id="jobsListContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
     </section>
 
@@ -466,9 +467,9 @@
             <tbody id="pInvoiceTbody" class="divide-y divide-slate-100"></tbody>
           </table>
 
-          <div class="flex justify-between items-end pt-4 border-t-2 border-slate-900">
+          <div id="pFootRow" class="flex justify-between items-end pt-4 border-t-2 border-slate-900">
             <div id="pTermsBlock" class="hidden text-slate-600 space-y-1 text-xs max-w-sm"><p class="font-bold text-slate-900">Terms:</p><p id="pTermsText" class="whitespace-pre-line"></p></div>
-            <div id="pBankBlock" class="text-slate-600 space-y-1">
+            <div id="pBankBlock" class="text-slate-600 space-y-1 shrink-0">
               <p class="font-bold text-slate-900">Direct Deposit Payment Info:</p>
               <div class="font-mono text-xs bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-0.5">
                 <p id="pBankLine"></p>
@@ -477,7 +478,7 @@
                 <p class="font-bold text-slate-900">Ref: <span id="pBankRefText">INV-2026-001</span></p>
               </div>
             </div>
-            <div class="w-64 space-y-1.5 text-right">
+            <div class="w-64 shrink-0 space-y-1.5 text-right">
               <div id="pSubRow" class="flex justify-between text-slate-600"><span>Subtotal (excl. GST):</span><span id="pSubtotal" class="font-mono">$0.00</span></div>
               <div id="pGstRow" class="flex justify-between text-slate-600"><span>15% GST:</span><span id="pGst" class="font-mono">$0.00</span></div>
               <div class="flex justify-between text-base font-black text-slate-900 pt-1 border-t border-slate-200"><span id="pTotalLabel" class="whitespace-nowrap">Total Due (incl. GST):</span><span id="pTotal" class="font-mono text-sky-700">$0.00</span></div>
@@ -1299,6 +1300,12 @@ function addTombstone(id) {
 
 // v14.9：同一客户两边都改过时，按“工作”合并，不再整个客户被较新的那份覆盖
 function jobScore(j) { return (j && j.invoice ? 2 : 0) + (j && j.quote && j.quote.number ? 1 : 0) + (j && j.deposit ? 1 : 0); }
+let mergeLastSync = 0;   // v14.20：本次同步前的“上次同步时间”，用来判断两边是不是都在上次同步之后改过
+function lostPanelCount(win, lose) {   // 较旧的一份里有、较新的一份里没有的玻璃块数（同一个工作，按 id 比）
+  const wj = new Map((win.jobs || []).map(j => [j.id, j])); let n = 0;
+  (lose.jobs || []).forEach(j => { const w = wj.get(j.id); if (!w) return; const ids = new Set((w.panels || []).map(p => p.id)); (j.panels || []).forEach(p => { if (!ids.has(p.id)) n++; }); });
+  return n;
+}
 function mergeClientPair(l, c) {
   const lt = l.updatedAt || 0, ct = c.updatedAt || 0, newer = ct > lt ? 'cloud' : (lt > ct ? 'local' : 'same');
   const base = newer === 'cloud' ? c : l, other = newer === 'cloud' ? l : c, tomb = {};
@@ -1312,10 +1319,12 @@ function mergeClientPair(l, c) {
     else if (jobScore(j) > jobScore(b)) { byId.set(j.id, j); swapped++; }   // 一边有发票/报价号、另一边没有：保留有的
   });
   const tombDiff = Object.keys(tomb).length !== Object.keys(base.deletedJobs || {}).length;
-  if (!added && !swapped && !dropped && !tombDiff) return { win: base, from: newer, added, swapped, dropped };
+  let conflict = null;
+  if (newer !== 'same' && lt > mergeLastSync && ct > mergeLastSync) { const n = lostPanelCount(base, other); if (n) conflict = { lose: other, loseSide: newer === 'cloud' ? 'local' : 'cloud', panels: n }; }
+  if (!added && !swapped && !dropped && !tombDiff) return { win: base, from: newer, added, swapped, dropped, conflict };
   const win = Object.assign({}, base, { jobs: order.map(id => byId.get(id)), updatedAt: Math.max(lt, ct) + 1 });
   if (Object.keys(tomb).length) win.deletedJobs = tomb;
-  return { win, from: 'merged', added, swapped, dropped };
+  return { win, from: 'merged', added, swapped, dropped, conflict };
 }
 // 合并本地与云端：同一客户按工作合并；被删除的客户靠"删除记录"同步
 function mergeClientSets(localList, localDel, cloudList, cloudDel) {
@@ -1328,12 +1337,12 @@ function mergeClientSets(localList, localDel, cloudList, cloudDel) {
   const L = new Map(localList.map(c => [String(c.id), c]));
   const C = new Map(cloudList.map(c => [String(c.id), c]));
   const ids = new Set([...L.keys(), ...C.keys()]);
-  const merged = [], localWrites = [], localRemoves = [], localBefore = [], merges = [];
+  const merged = [], localWrites = [], localRemoves = [], localBefore = [], merges = [], conflicts = [], lostCloud = [];
   let toLocal = 0, toCloud = 0, removedLocal = 0, removedCloud = 0;
   ids.forEach(id => {
     const l = L.get(id), c = C.get(id);
     let win, from;
-    if (l && c) { const r = mergeClientPair(l, c); win = r.win; from = r.from; if (from === 'merged') merges.push({ name: win.name, added: r.added, swapped: r.swapped, dropped: r.dropped }); }
+    if (l && c) { const r = mergeClientPair(l, c); win = r.win; from = r.from; if (from === 'merged') merges.push({ name: win.name, added: r.added, swapped: r.swapped, dropped: r.dropped }); if (r.conflict) { conflicts.push({ name: win.name, panels: r.conflict.panels }); if (r.conflict.loseSide === 'cloud') lostCloud.push(r.conflict.lose); } }
     else if (l) { win = l; from = 'local'; } else { win = c; from = 'cloud'; }
     if (del[id] !== undefined) {
       if ((win.updatedAt || 0) > del[id]) { delete del[id]; }          // 删除之后又被修改过：保留
@@ -1346,7 +1355,7 @@ function mergeClientSets(localList, localDel, cloudList, cloudDel) {
   const cloudDelKeys = Object.keys(cloudDel || {});
   const delKeys = Object.keys(del);
   const tombDiff = delKeys.length !== cloudDelKeys.length || delKeys.some(k => !(k in (cloudDel || {})));
-  return { merged, del, toLocal, toCloud, removedLocal, removedCloud, localWrites, localRemoves, localBefore, merges,
+  return { merged, del, toLocal, toCloud, removedLocal, removedCloud, localWrites, localRemoves, localBefore, merges, conflicts, lostCloud,
            localChanged: toLocal > 0 || removedLocal > 0,
            cloudChanged: toCloud > 0 || removedCloud > 0 || tombDiff };
 }
@@ -1438,9 +1447,11 @@ async function syncToCloud(showAlert = false) {
       cloudSettings = (!Array.isArray(parsed) && parsed.settings) || null;
     }
 
+    try { mergeLastSync = Number(localStorage.getItem(LASTSYNC_KEY)) || 0; } catch (e) { mergeLastSync = 0; }
     const m = mergeClientSets(localClients, localDel, cloudClients, cloudDel);
+    if (m.lostCloud.length && !m.localChanged) saveSyncSnapshot(m.lostCloud);   // v14.20：本机的较新，云端较旧的那份会被盖掉，也留一份
     if (m.localChanged) {
-      saveSyncSnapshot(m.localBefore);
+      saveSyncSnapshot(m.localBefore.concat(m.lostCloud));
       const ap = await dbApplyMerge(m, localClients);
       if (!ap.ok) throw new Error('写入本机数据失败');
       if (ap.skipped) syncAgain = true;   // 同步期间你改过的客户，下一轮再合并
@@ -1452,7 +1463,7 @@ async function syncToCloud(showAlert = false) {
     else if ((settingsOut.updatedAt || 0) > csUp) settingsCloudChanged = true;
 
     if (!fileId || m.cloudChanged || settingsCloudChanged) {
-      const fileContent = JSON.stringify({ version: 'v14.19', updatedAt: new Date().toISOString(), clients: m.merged, deleted: m.del, settings: settingsOut });
+      const fileContent = JSON.stringify({ version: 'v14.21', updatedAt: new Date().toISOString(), clients: m.merged, deleted: m.del, settings: settingsOut });
       let up;
       if (fileId) {
         up = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`, {
@@ -1471,10 +1482,11 @@ async function syncToCloud(showAlert = false) {
 
     markSynced();
     if (m.localChanged || settingsApplied) refreshAllLists();   // v14.15：设置变了也要刷新（首页目标卡片）
-    if (m.toLocal || m.toCloud || m.removedLocal) addSyncLog({ toLocal: m.toLocal, toCloud: m.toCloud, removed: m.removedLocal, merges: m.merges });
+    if (m.toLocal || m.toCloud || m.removedLocal) addSyncLog({ toLocal: m.toLocal, toCloud: m.toCloud, removed: m.removedLocal, merges: m.merges, conflicts: m.conflicts });
     if (showAlert || m.localChanged) {
       showToast(`☁️ 同步完成：从云端更新 ${m.toLocal} 位客户，上传 ${m.toCloud} 位客户` + (m.removedLocal ? `，移除 ${m.removedLocal} 位已删除客户` : ''));
     }
+    if (m.conflicts.length) showToast(`⚠️ ${m.conflicts.length} 位客户在两台设备上都改过玻璃尺寸，已用较新的一份，较旧的那份已存快照（可用 recover-sizes.html 找回）：${m.conflicts.slice(0, 4).map(x => x.name + '（' + x.panels + '块）').join('、')}${m.conflicts.length > 4 ? ' 等' : ''}`, true);
     if (m.merges.length) showToast(`⚠️ ${m.merges.length} 位客户在两台设备上都改过，已自动合并：${m.merges.slice(0, 4).map(x => x.name).join('、')}${m.merges.length > 4 ? ' 等' : ''}。请核对一下他们的工作和发票`, true);
   } catch (err) {
     console.error(err); addSyncLog({ error: String(err && err.message ? err.message : err) });
@@ -3655,6 +3667,8 @@ function setDocMode(mode) {
   g('pDocTitle').textContent = quote ? 'QUOTE' : dep ? 'DEPOSIT INVOICE' : 'TAX INVOICE'; g('pDueLabel').textContent = quote ? 'Valid Until:' : dep ? 'Deposit Due:' : 'Payment Due:';
   g('pBilledLabel').textContent = quote ? 'Prepared For:' : 'Billed To:'; g('pTotalLabel').textContent = quote ? 'Total (incl. GST):' : dep ? 'Deposit Due (incl. GST):' : 'Total Due (incl. GST):';
   g('pBankBlock').classList.toggle('hidden', quote); g('pTermsBlock').classList.toggle('hidden', !(quote || dep));
+  { const fr = g('pFootRow'), tb = g('pTermsBlock'); fr.classList.toggle('flex-wrap', !!dep); fr.classList.toggle('gap-y-4', !!dep);   // v14.21：定金发票条款整行放在银行信息和金额下面
+    tb.classList.toggle('order-last', !!dep); tb.classList.toggle('w-full', !!dep); tb.classList.toggle('max-w-none', !!dep); tb.classList.toggle('max-w-sm', !dep); }
   g('pFootNote').textContent = quote ? 'Thank you for the opportunity to quote. We look forward to working with you!' : 'Thank you for choosing Bayview Window Tinting!';
   document.querySelectorAll('#printableInvoice .inv-only').forEach(b => b.classList.toggle('hidden', quote || dep));
   document.querySelectorAll('#printableInvoice .quote-only').forEach(b => b.classList.toggle('hidden', !quote));
@@ -3783,6 +3797,13 @@ async function renderJobsList() {
     const today = todayISO(), archSet = new Set(clients.filter(c => clientIsArchived(c, today)).map(c => String(c.id)));
     const showArch = !!(document.getElementById('showArchivedChk') || {}).checked, incArch = showArch || search.trim() !== '' || clientFilter === 'NoResponse';   // v14.14：已归档的默认不显示；搜索或打开开关时才出现
     { const lb = document.getElementById('showArchivedLbl'); if (lb) lb.textContent = archSet.size ? `显示已归档（${archSet.size}）` : '显示已归档'; }
+    try {
+      const allRecs = await dbGetAllClients(), trashN = allRecs.filter(c => c.deletedAt).length;
+      let ls = 0; try { ls = Number(localStorage.getItem(LASTSYNC_KEY)) || 0; } catch (e) {}
+      const lsTxt = ls ? new Date(ls).toLocaleString('en-NZ', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) : '还没同步过';
+      const cl = document.getElementById('clientCountLine');
+      if (cl) cl.textContent = `共 ${clients.length} 位客户（已归档 ${archSet.size}，回收站 ${trashN}） · 上次同步：${lsTxt}`;
+    } catch (e) {}
     const filtered = clients.filter(c => (c.name + (c.suburb||'') + (c.address||'') + (c.phone||'')).toLowerCase().includes(search) && (incArch || !archSet.has(String(c.id))));
     const visible = filtered.filter(c => {
       if (clientFilter === 'all') return true;
@@ -3820,6 +3841,8 @@ async function renderJobsList() {
         const owed = r2(dueInfo.reduce((a, p) => a + p.out, 0)), od = Math.max(...dueInfo.map(p => p.overdue));
         left.appendChild(createSafeElement('p', 'text-[11px] font-semibold mt-1 ' + (od ? 'text-rose-400' : 'text-amber-300'), od ? `⚠️ 逾期 ${od} 天 · 欠 $${owed.toFixed(2)}` : `💲 欠款 $${owed.toFixed(2)}`));
       }
+      { const dj = (c.jobs || []).filter(j => j.deposit && !payInfo(j)).map(j => r2((Number(j.deposit.amount) || 0) - r2((j.payments || []).reduce((a, x) => a + (Number(x.amount) || 0), 0)))).filter(v => v > 0.005);
+        if (dj.length) left.appendChild(createSafeElement('p', 'text-[11px] font-semibold mt-1 text-amber-300', `⏳ 定金待付 $${r2(dj.reduce((a, v) => a + v, 0)).toFixed(2)}`)); }
       top.appendChild(left);
       { const rt = createSafeElement('div', 'flex flex-col items-end gap-1'); rt.appendChild(createSafeElement('span', statusBadgeClass(c.status), statusZh(c.status) || '正常')); if (isArch) rt.appendChild(createSafeElement('span', 'text-[11px] px-2 py-0.5 rounded-full bg-slate-600 text-slate-200', '📦 已归档')); top.appendChild(rt); }
 
