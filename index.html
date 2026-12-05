@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="TintPro">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>TintPro Manager v14.21 Pro - Light & Salt / Bayview Edition</title>
+<title>TintPro Manager v14.22 Pro - Light & Salt / Bayview Edition</title>
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <script src="https://unpkg.com/lucide@1.61.0"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -26,7 +26,23 @@
 .cal-event.scheduled { background: rgba(0, 139, 234, 0.2); color: #93c5fd; border: 1px solid rgba(0, 139, 234, 0.3); }
 #optimizerCanvasContainer { touch-action: none; }
 
+#cutSheet { display: none; }
+body.cut-open #cutSheet { display: block; position: fixed; inset: 0; z-index: 99999; background: #e5e7eb; overflow: auto; color: #000; font-family: Arial, 'Noto Sans SC', sans-serif; }
+#cutSheet .cs-bar { position: sticky; top: 0; z-index: 2; display: flex; gap: 8px; padding: 8px; background: #0f172a; }
+#cutSheet .cs-bar button { color: #fff; font-weight: 700; padding: 8px 14px; border-radius: 8px; }
+#cutSheet .cs-page { width: 180mm; max-width: 100%; box-sizing: border-box; margin: 10px auto; padding: 4mm; background: #fff; overflow-x: auto; }
 @page { size: A4 portrait; margin: 12mm 15mm; }
+@media print {
+  html.cut-open, body.cut-open { overflow: visible !important; height: auto !important; }
+  body.cut-open > *:not(#cutSheet) { display: none !important; }
+  body.cut-open #cutSheet, body.cut-open #cutSheet * { visibility: visible !important; }
+  body.cut-open #cutSheet { position: static !important; background: #fff !important; overflow: visible !important; }
+  #cutSheet .cs-bar { display: none !important; }
+  #cutSheet .cs-page { width: auto; margin: 0 !important; padding: 0; overflow: visible; page-break-after: always; break-after: page; }
+  #cutSheet .cs-page:last-child { page-break-after: auto; break-after: auto; }
+  #cutSheet thead { display: table-header-group; }
+  #cutSheet tr { page-break-inside: avoid; }
+}
 @media print {
   html, body { background: #ffffff !important; color: #000000 !important; height: 100%; margin: 0 !important; padding: 0 !important; overflow: hidden !important; }
   body * { visibility: hidden; }
@@ -85,7 +101,7 @@
       </div>
       <div class="min-w-0">
         <h1 class="text-sm md:text-base font-bold text-white flex items-center gap-1.5 md:gap-2 whitespace-nowrap">
-          TintPro<span class="hidden md:inline"> Manager</span> <span class="text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30">v14.21<span class="hidden md:inline"> Pro</span></span>
+          TintPro<span class="hidden md:inline"> Manager</span> <span class="text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30">v14.22<span class="hidden md:inline"> Pro</span></span>
         </h1>
         <p class="hidden md:block text-[11px] text-slate-400">Light and Salt Ltd t/a Bayview Window Tinting</p>
       </div>
@@ -263,6 +279,7 @@
           <button onclick="optFit('width')" class="px-3 h-10 rounded-lg bg-slate-700 hover:bg-slate-600 text-white">适合宽度</button>
           <button onclick="optFit('all')" class="px-3 h-10 rounded-lg bg-slate-700 hover:bg-slate-600 text-white">适合整卷</button>
           <button onclick="optClearForce()" class="px-3 h-10 rounded-lg bg-slate-700 hover:bg-slate-600 text-white">全部恢复自动</button>
+          <button onclick="optPrintSheet()" class="px-3 h-10 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold">🖨 打印裁膜单</button>
           <span id="optWarn" class="text-amber-300"></span>
         </div>
         <div id="optimizerCanvasContainer" class="w-full bg-slate-950 rounded-xl border border-slate-700 overflow-hidden relative" style="touch-action:none;height:60vh;min-height:300px;max-height:720px;">
@@ -1463,7 +1480,7 @@ async function syncToCloud(showAlert = false) {
     else if ((settingsOut.updatedAt || 0) > csUp) settingsCloudChanged = true;
 
     if (!fileId || m.cloudChanged || settingsCloudChanged) {
-      const fileContent = JSON.stringify({ version: 'v14.21', updatedAt: new Date().toISOString(), clients: m.merged, deleted: m.del, settings: settingsOut });
+      const fileContent = JSON.stringify({ version: 'v14.22', updatedAt: new Date().toISOString(), clients: m.merged, deleted: m.del, settings: settingsOut });
       let up;
       if (fileId) {
         up = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`, {
@@ -4545,6 +4562,107 @@ function optRender(d) {
   const ch = Math.min(Math.max(worldH * k0, 280), Math.min(window.innerHeight * 0.75 || 600, 720));
   if (first) { wrap.style.height = Math.round(ch) + 'px'; optView.rollKey = rollKey; optFit('width'); } else { optView.rollKey = rollKey; optApply(); }
 }
+
+// ---- v14.22：打印裁膜单（总览 + 按房间标记的排版图 + 按顺序的裁切表 + 尺寸统计 + 房间核对）----
+const CUT_SCALE = 20;   // 排版图 1:20（1 毫米纸 = 20 毫米膜）
+function cutRoomCodes(zones) {
+  const used = {}, out = {};
+  (zones || []).forEach(z => {
+    const nm = String(z.name || '').trim(), ws = nm.split(/\s+/).filter(Boolean), num = (nm.match(/(\d+)\s*$/) || [])[1] || '';
+    let c = ws.length > 1 ? ws.filter(w => !/^\d+$/.test(w)).map(w => w[0]).join('').toUpperCase() + num : nm.slice(0, 3);
+    c = (c || 'Z').replace(/^./, s => s.toUpperCase()); let k = c, i = 2; while (used[k]) k = c + String.fromCharCode(96 + i++);
+    used[k] = 1; out[z.id] = k;
+  });
+  return out;
+}
+function cutTextLines(p, code) {   // 按裁片大小选择写几行字，保证打印出来看得清
+  const sets = [[`${p.seq} ${code}`, p.label || '', `${p.w}×${p.h}${p.rot ? ' ↻' : ''}`].filter(Boolean), [`${p.seq} ${code}`, `${p.w}×${p.h}${p.rot ? ' ↻' : ''}`], [`${p.seq} ${code}`]];
+  const mins = [44, 38, 30];
+  for (let i = 0; i < sets.length; i++) {
+    const ls = sets[i], ch = Math.max(...ls.map(s => s.length), 3), fs = Math.min(p.gw * 0.92 / (ch * 0.58), p.gh / (ls.length * 1.3), 60);
+    if (fs >= mins[i]) return { ls, fs };
+  }
+  return { ls: [String(p.seq)], fs: Math.min(p.gw * 0.9 / 2.2, p.gh / 1.5, 50) };
+}
+function cutSegments(placed, L, maxSeg) {   // 在“没有裁片跨过”的位置分页
+  const cuts = new Set([0, Math.ceil(L)]); const spans = placed.map(p => [p.cy, p.cy + p.ch]);
+  placed.forEach(p => { const y = Math.round((p.cy + p.ch) * 10) / 10; if (!spans.some(s => s[0] < y - 1e-6 && s[1] > y + 1e-6)) cuts.add(y); });
+  const cs = [...cuts].sort((a, b) => a - b), segs = []; let start = 0, end = cs[cs.length - 1];
+  while (start < end - 1e-6) {
+    let nx = null; for (const c of cs) if (c > start + 1e-6 && c <= start + maxSeg + 1e-6) nx = c;
+    if (nx === null) nx = cs.find(c => c > start + 1e-6) || end;
+    segs.push([start, nx]); start = nx;
+  }
+  return segs;
+}
+function cutSegSvg(d, segA, segB, info) {
+  const S = CUT_SCALE, LBL = 150, W = d.rollW + LBL + 20, H = segB - segA, esc = escapeHtml;
+  let h = `<svg xmlns="http://www.w3.org/2000/svg" width="${(W / S).toFixed(1)}mm" height="${(H / S + 4).toFixed(1)}mm" viewBox="0 -40 ${W} ${H + 80}" style="display:block;font-family:Arial,sans-serif">`;
+  h += `<rect x="${LBL}" y="0" width="${d.rollW}" height="${H}" fill="#fff" stroke="#000" stroke-width="5"/>`;
+  for (let y = Math.ceil(segA / 100) * 100; y <= segB; y += 100) { const big = y % 500 === 0, yy = y - segA; h += `<line x1="${LBL - (big ? 36 : 18)}" y1="${yy}" x2="${LBL}" y2="${yy}" stroke="#000" stroke-width="3"/>`; if (big) h += `<text x="${LBL - 42}" y="${yy + 14}" font-size="44" text-anchor="end">${(y / 1000).toFixed(1)}m</text>`; }
+  d.placed.filter(p => p.cy >= segA - 1e-6 && p.cy < segB - 1e-6).forEach(p => {
+    const X = LBL, Y = -segA, info2 = info.zoneOf(p), col = OPT_COLORS[info2.idx % OPT_COLORS.length], t = cutTextLines(p, info2.code);
+    h += `<rect x="${X + p.gx}" y="${Y + p.gy}" width="${p.gw}" height="${p.gh}" fill="${col}" fill-opacity=".2" stroke="#000" stroke-width="4"/>`;
+    if (p.plan && p.touch) {
+      const lx = X + (p.touch === 'L' ? p.cx : p.cx + p.cw); h += `<line x1="${lx}" y1="${Y + p.cy}" x2="${lx}" y2="${Y + p.cy + p.ch}" stroke="#000" stroke-width="22"/>`;
+      const hd = Math.max(Math.min(p.gw, p.gh) * 0.07, 22); let ax1, ay1, ax2, ay2;
+      if (p.edge === 'left' || p.edge === 'right') { ax1 = ax2 = X + p.gx + p.gw * 0.2; ay1 = Y + p.gy + p.gh * 0.1; ay2 = Y + p.gy + p.gh * 0.9; }
+      else { const xl = X + p.gx + p.gw * 0.1, xr = X + p.gx + p.gw * 0.9, sl = (p.edge === 'bottom') === (p.touch === 'L'); ay1 = ay2 = Y + p.gy + p.gh * 0.88; ax1 = sl ? xl : xr; ax2 = sl ? xr : xl; }
+      const dx = Math.sign(ax2 - ax1), dy = Math.sign(ay2 - ay1);
+      h += `<line x1="${ax1}" y1="${ay1}" x2="${ax2 - dx * hd}" y2="${ay2 - dy * hd}" stroke="#000" stroke-width="6" stroke-dasharray="14 10"/><polygon points="${ax2},${ay2} ${ax2 - dx * hd + dy * hd * 0.55},${ay2 - dy * hd + dx * hd * 0.55} ${ax2 - dx * hd - dy * hd * 0.55},${ay2 - dy * hd - dx * hd * 0.55}" fill="#000"/><circle cx="${ax1}" cy="${ay1}" r="${hd * 0.4}" fill="#000"/>`;
+    }
+    if (p.flip) { const r = Math.min(Math.max(Math.min(p.gw, p.gh) * 0.1, 30), 60, Math.min(p.gw, p.gh) * 0.22), bx = X + p.gx + p.gw - r * 1.4, by = Y + p.gy + r * 1.4; h += `<circle cx="${bx}" cy="${by}" r="${r}" fill="#fff" stroke="#000" stroke-width="5"/><text x="${bx}" y="${by + r * 0.35}" font-size="${r * 1.1}" text-anchor="middle" font-weight="700">翻</text>`; }
+    const cx = X + p.gx + p.gw / 2, cy = Y + p.gy + p.gh / 2, n = t.ls.length;
+    t.ls.forEach((s, i) => { h += `<text x="${cx}" y="${cy + (i - (n - 1) / 2) * t.fs * 1.25 + t.fs * 0.35}" font-size="${t.fs.toFixed(1)}" text-anchor="middle" font-weight="${i === 0 ? 700 : 400}">${esc(s)}</text>`; });
+  });
+  return h + '</svg>';
+}
+function optPrintSheet() {
+  const d = currentRenderData; if (!d || !d.placed || !d.placed.length) { showToast('还没有排版结果，先输入玻璃尺寸'); return; }
+  const esc = escapeHtml, S = CUT_SCALE, method = ((document.getElementById('optCutMethod') || {}).value) || 'floor';
+  const trs = [...document.querySelectorAll('#optimizerPanelsTbody tr.prow')], zones = optZones || [], codes = cutRoomCodes(zones);
+  const zoneOf = (p) => { const tr = trs[p.row], zid = tr ? (tr.dataset.zone || '') : '', i = zones.findIndex(z => z.id === zid), z = zones[i]; return { idx: i < 0 ? 0 : i, code: z ? codes[z.id] : '—', name: z ? (z.name || '') : '（无区域）', zid }; };
+  const placed = d.placed, total = placed.length, selTxt = (id, e) => { const s = document.getElementById(id); return (s && s.value && s.selectedOptions[0]) ? s.selectedOptions[0].textContent.trim() : e; };
+  const client = selTxt('optClient', '（未关联客户）'), job = selTxt('optJob', ''), films = [...new Set(placed.map(p => p.filmName).filter(Boolean))].join('、') || '（未选膜）';
+  const warn = ((document.getElementById('optWarn') || {}).textContent || '').trim();
+  const roomCount = {}; placed.forEach(p => { const z = zoneOf(p); roomCount[z.code] = roomCount[z.code] || { name: z.name, code: z.code, n: 0 }; roomCount[z.code].n++; });
+  const pages = [], tbl = 'width:100%;border-collapse:collapse;font-size:10.5pt', td = 'border:1px solid #000;padding:2px 5px', th = td + ';background:#e5e7eb;text-align:left';
+  // 1 总览
+  const filmHints = {}; placed.forEach(p => { if (p.filmName) filmHints[p.filmName] = p.flip; });
+  const edgeLines = placed.filter(p => p.plan).map(p => `<div>#${p.seq} ${esc(zoneOf(p).code)} ${esc(p.label || '')} ${p.w}×${p.h} · ${esc(edgeNote(p, method))}</div>`).join('');
+  pages.push(`<div style="font-size:11pt"><div style="font-size:12pt;margin-bottom:6px"><b>${esc(client)}</b> ${esc(job)}</div>
+<table style="${tbl}"><tr><td style="${td}">膜</td><td style="${td}">${esc(films)}　卷宽 ${d.rollW} mm</td></tr><tr><td style="${td}">用膜</td><td style="${td}"><b>${(d.L / 1000).toFixed(2)} m</b>　共 <b>${total}</b> 片　浪费 ${d.filmArea > 0 ? (d.wasteArea / d.filmArea * 100).toFixed(1) : 0}%</td></tr><tr><td style="${td}">切法</td><td style="${td}">${method === 'ladder' ? '梯子切' : '地上切'}　排版图：顶部 = 先拉出的一头（0m），图左边 = 站在拉出端面对膜卷时你的${handOfBorder('L')}手边</td></tr></table>
+${warn ? `<div style="margin:6px 0;border:2px solid #000;padding:4px"><b>注意：</b>${esc(warn)}</div>` : ''}
+<div style="margin:10px 0 4px"><b>房间对照</b>（图上每片写：编号 房间简称 / 名称 / 宽×高）</div>
+<table style="${tbl}"><tr><th style="${th}">简称</th><th style="${th}">房间</th><th style="${th}">片数</th></tr>${Object.values(roomCount).map(r => `<tr><td style="${td}"><b>${esc(r.code)}</b></td><td style="${td}">${esc(r.name)}</td><td style="${td}">${r.n}</td></tr>`).join('')}</table>
+<div style="margin:10px 0 4px"><b>图例</b>：粗黑线 = 直边贴的那一边　虚线箭头 = 起卷方向　⊙翻 = 先翻面再卷　↻ = 这片转了 90°排版</div>
+${Object.keys(filmHints).map(n => `<div>${esc(n)}：${filmHints[n] === null ? '还没设置胶面朝向' : filmHints[n] ? '每片先翻面再卷' : '不用翻面，直接卷'}</div>`).join('')}
+${edgeLines ? `<div style="margin:8px 0 3px"><b>直边安排</b></div><div style="font-size:10pt">${edgeLines}</div>` : ''}</div>`);
+  // 2 排版图（每页并排放几列）
+  const colW = d.rollW / S + 150 / S + 3, perPage = Math.max(1, Math.floor(180 / colW)), segs = cutSegments(placed, d.L, 4600), info = { zoneOf };
+  for (let i = 0; i < segs.length; i += perPage) {
+    const cols = segs.slice(i, i + perPage).map((s, k) => `<div style="display:inline-block;vertical-align:top;margin-right:3mm"><div style="font-size:9pt;margin-bottom:1mm"><b>第 ${i + k + 1}/${segs.length} 段</b> 膜长 ${(s[0] / 1000).toFixed(2)}–${(s[1] / 1000).toFixed(2)} m　1:${S}</div>${cutSegSvg(d, s[0], s[1], info)}</div>`).join('');
+    pages.push(`<div style="white-space:nowrap">${cols}</div>`);
+  }
+  // 3 裁切表（每 34 片一页，页尾写累计）
+  const CH = 34;
+  for (let i = 0; i < total; i += CH) {
+    const rows = placed.slice(i, i + CH).map(p => { const z = zoneOf(p); return `<tr><td style="${td};text-align:center;font-size:13pt">☐</td><td style="${td}"><b>${p.seq}</b></td><td style="${td}">${esc(z.code)} ${esc(z.name)}</td><td style="${td}">${esc(p.label || '')}</td><td style="${td}"><b>${p.w}×${p.h}</b></td><td style="${td}">${p.rot ? '转 ' : ''}${Math.round(p.gw)}×${Math.round(p.gh)}</td><td style="${td}">${Math.round(p.gy)} / ${Math.round(p.gx)}</td><td style="${td}">${p.plan ? '直边→' + EDGE_ZH[p.edge] + (p.flip ? ' 翻' : '') : ''}</td></tr>`; }).join('');
+    const end = Math.min(total, i + CH);
+    pages.push(`<div style="font-size:11pt;margin-bottom:4px"><b>裁切表</b>（按膜卷从头到尾的顺序；位置 = 距卷头 / 距图左边，mm）</div><table style="${tbl}"><thead><tr><th style="${th}">✓</th><th style="${th}">#</th><th style="${th}">房间</th><th style="${th}">名称</th><th style="${th}">玻璃 宽×高</th><th style="${th}">膜上 宽×高</th><th style="${th}">位置</th><th style="${th}">备注</th></tr></thead><tbody>${rows}</tbody></table><div style="margin-top:6px;font-size:11pt"><b>本页 ${end - i} 片 · 累计 ${end}/${total}</b></div>`);
+  }
+  // 4 尺寸统计 + 房间核对
+  const sz = {}; placed.forEach(p => { const a = Math.min(p.w, p.h), b = Math.max(p.w, p.h), k = a + '×' + b; const e = sz[k] = sz[k] || { a, b, n: 0, by: {} }; e.n++; const c = zoneOf(p).code; e.by[c] = (e.by[c] || 0) + 1; });
+  const szRows = Object.values(sz).sort((x, y) => y.n - x.n || y.a * y.b - x.a * x.b).map(e => `<tr><td style="${td}"><b>${e.a}×${e.b}</b></td><td style="${td};text-align:center"><b>${e.n}</b></td><td style="${td}">${Object.keys(e.by).map(c => esc(c) + (e.by[c] > 1 ? ' ×' + e.by[c] : '')).join('，')}</td></tr>`).join('');
+  pages.push(`<div style="font-size:11pt;margin-bottom:4px"><b>尺寸统计</b>（宽高对调算同一种尺寸）</div><table style="${tbl}"><tr><th style="${th}">尺寸</th><th style="${th}">块数</th><th style="${th}">在哪些房间</th></tr>${szRows}</table>
+<div style="font-size:11pt;margin:14px 0 4px"><b>房间片数核对</b>（切完照着查）</div><table style="${tbl}"><tr><th style="${th}">✓</th><th style="${th}">简称</th><th style="${th}">房间</th><th style="${th}">片数</th></tr>${Object.values(roomCount).map(r => `<tr><td style="${td};text-align:center;font-size:13pt">☐</td><td style="${td}"><b>${esc(r.code)}</b></td><td style="${td}">${esc(r.name)}</td><td style="${td}"><b>${r.n}</b></td></tr>`).join('')}<tr><td style="${td}" colspan="3"><b>合计</b></td><td style="${td}"><b>${total}</b></td></tr></table>`);
+  const n = pages.length, dt = new Date().toLocaleDateString('en-NZ');
+  let el = document.getElementById('cutSheet'); if (!el) { el = document.createElement('div'); el.id = 'cutSheet'; document.body.appendChild(el); }
+  el.innerHTML = `<div class="cs-bar"><button onclick="window.print()" style="background:#0284c7">🖨 打印</button><button onclick="optCloseSheet()" style="background:#475569">✕ 关闭</button><span style="color:#cbd5e1;font-size:12px;align-self:center">共 ${n} 页 · 请用 A4 竖向、缩放 100%（不要“适合页面”）</span></div>` +
+    pages.map((h, i) => `<div class="cs-page"><div style="display:flex;justify-content:space-between;font-size:9pt;border-bottom:1px solid #000;margin-bottom:3mm"><span>${esc(client)} ${esc(job)} · 裁膜单</span><span>${dt} · 第 ${i + 1}/${n} 页</span></div>${h}</div>`).join('');
+  document.body.classList.add('cut-open'); document.documentElement.classList.add('cut-open'); el.scrollTop = 0;
+}
+function optCloseSheet() { document.body.classList.remove('cut-open'); document.documentElement.classList.remove('cut-open'); const el = document.getElementById('cutSheet'); if (el) el.innerHTML = ''; }
 
 function optApply() {
   const g = document.getElementById('optG'); if (!g) return;
