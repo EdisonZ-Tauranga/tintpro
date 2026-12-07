@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="TintPro">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>TintPro Manager v14.23 Pro - Light & Salt / Bayview Edition</title>
+<title>TintPro Manager v14.24 Pro - Light & Salt / Bayview Edition</title>
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <script src="https://unpkg.com/lucide@1.61.0"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -101,7 +101,7 @@ body.cut-open #cutSheet { display: block; position: fixed; inset: 0; z-index: 99
       </div>
       <div class="min-w-0">
         <h1 class="text-sm md:text-base font-bold text-white flex items-center gap-1.5 md:gap-2 whitespace-nowrap">
-          TintPro<span class="hidden md:inline"> Manager</span> <span class="text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30">v14.23<span class="hidden md:inline"> Pro</span></span>
+          TintPro<span class="hidden md:inline"> Manager</span> <span class="text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30">v14.24<span class="hidden md:inline"> Pro</span></span>
         </h1>
         <p class="hidden md:block text-[11px] text-slate-400">Light and Salt Ltd t/a Bayview Window Tinting</p>
       </div>
@@ -1480,7 +1480,7 @@ async function syncToCloud(showAlert = false) {
     else if ((settingsOut.updatedAt || 0) > csUp) settingsCloudChanged = true;
 
     if (!fileId || m.cloudChanged || settingsCloudChanged) {
-      const fileContent = JSON.stringify({ version: 'v14.23', updatedAt: new Date().toISOString(), clients: m.merged, deleted: m.del, settings: settingsOut });
+      const fileContent = JSON.stringify({ version: 'v14.24', updatedAt: new Date().toISOString(), clients: m.merged, deleted: m.del, settings: settingsOut });
       let up;
       if (fileId) {
         up = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`, {
@@ -2187,6 +2187,12 @@ function jobDays(j) {
   a.sort((x, y) => x.date.localeCompare(y.date) || (x.time || '').localeCompare(y.time || '')); a.forEach((x, i) => { x.n = i + 1; x.total = a.length; }); return a;
 }
 function jobLastDate(j) { const d = jobDays(j); return d.length ? d[d.length - 1].date : ''; }
+function jobCashInfo(j) {   // v14.24：已完工、没开 invoice、没有定金、但已有收款 = cash job；金额 = 收款总额（不含 GST），日期 = 最后一笔收款日期
+  if (!j || !(j.status || '').startsWith('Completed') || jobBillDate(j) || (j.invoice && j.invoice.invNumber) || j.deposit) return null;
+  const pays = (j.payments || []).filter(x => Number(x.amount) > 0); if (!pays.length) return null;
+  const amount = r2(pays.reduce((a, x) => a + Number(x.amount), 0)), date = jobLastPayDate(j) || jobLastDate(j);
+  return date ? { amount, date, methods: [...new Set(pays.map(x => x.method || ''))].filter(Boolean).join('/') } : null;
+}
 function jobBillDate(j) { const inv = j && j.invoice; return (inv && inv.invDate && Number(inv.grandTotal) > 0) ? String(inv.invDate) : ''; }
 function jobDaysText(j, timeIfSingle) {
   const d = jobDays(j); if (!d.length) return '';
@@ -2201,19 +2207,22 @@ function extraDaysHtml(job) {
 function addExtraDay(jobId) { const j = modalJob(jobId); if (!j) return; j.extraDays = j.extraDays || []; const last = jobDays(j).slice(-1)[0]; j.extraDays.push({ date: last ? isoAddDays(last.date, 1) : '', time: (last && last.time) || j.time || '' }); clientModalDirty = true; renderClientJobsList(); }
 function setExtraDay(jobId, i, f, v) { const j = modalJob(jobId); if (j && j.extraDays && j.extraDays[i]) { j.extraDays[i][f] = v; clientModalDirty = true; } }
 function removeExtraDay(jobId, i) { const j = modalJob(jobId); if (j && j.extraDays) { j.extraDays.splice(i, 1); if (!j.extraDays.length) delete j.extraDays; clientModalDirty = true; renderClientJobsList(); } }
-function unbilledJobs(clients) { const out = []; clients.forEach(c => (c.jobs || []).forEach(j => { if ((j.status || '').startsWith('Completed') && !jobBillDate(j) && (jobIncome(j) > 0 || (j.panels || []).length)) out.push({ c, j }); })); return out; }
+function unbilledJobs(clients) { const out = []; clients.forEach(c => (c.jobs || []).forEach(j => { if ((j.status || '').startsWith('Completed') && !jobBillDate(j) && !jobCashInfo(j) && (jobIncome(j) > 0 || (j.panels || []).length)) out.push({ c, j }); })); return out; }
+function cashJobs(clients) { const out = []; clients.forEach(c => (c.jobs || []).forEach(j => { const ci = jobCashInfo(j); if (ci) out.push({ c, j, ci }); })); out.sort((a, b) => b.ci.date.localeCompare(a.ci.date)); return out; }
 function unbilledHtml(clients) {
-  const u = unbilledJobs(clients); if (!u.length) return '';
-  return `<div class="text-[11px] text-amber-300 px-1">⚠️ 已完工但还没开 invoice：${u.length} 个（不计入收入）：${u.slice(0, 5).map(x => escapeHtml(x.c.name)).join('、')}${u.length > 5 ? ' 等' : ''}</div>`;
+  const u = unbilledJobs(clients), k = cashJobs(clients), m = (x) => '$' + Number(x).toLocaleString('en-NZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return (k.length ? `<div class="text-[11px] text-emerald-300 px-1">💵 Cash job（没开 invoice，已计入收入）：${k.slice(0, 4).map(x => escapeHtml(x.c.name) + ' ' + m(x.ci.amount)).join('、')}${k.length > 4 ? ' 等 ' + k.length + ' 个' : ''}</div>` : '')
+    + (u.length ? `<div class="text-[11px] text-amber-300 px-1">⚠️ 已完工但没开 invoice、也没有收款记录：${u.length} 个（不计入收入）：${u.slice(0, 5).map(x => escapeHtml(x.c.name)).join('、')}${u.length > 5 ? ' 等' : ''}</div>` : '');
 }
 function billingCheckHtml(clients) {   // 施工日期和 invoice 日期不在同一周的工作 + 已完工未开票
   const rows = [], m = (x) => '$' + Number(x).toLocaleString('en-NZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   clients.forEach(c => (c.jobs || []).forEach(j => { const bd = jobBillDate(j), ld = jobLastDate(j); if (!bd) return; if (!ld || weekStartISO(ld) !== weekStartISO(bd)) rows.push({ c, j, bd, ld }); }));
   rows.sort((a, b) => b.bd.localeCompare(a.bd));
-  const u = unbilledJobs(clients), td = 'py-1 pr-2 align-top';
+  const u = unbilledJobs(clients), k = cashJobs(clients), td = 'py-1 pr-2 align-top';
   const t1 = rows.length ? `<table class="w-full text-[11px] text-slate-300 mt-1"><tr class="text-slate-500"><th class="text-left font-normal">客户</th><th class="text-left font-normal">施工</th><th class="text-left font-normal">invoice</th><th class="text-right font-normal">不含 GST</th></tr>${rows.slice(0, 30).map(r => `<tr class="border-t border-slate-700"><td class="${td}">${escapeHtml(r.c.name)}</td><td class="${td}">${r.ld ? formatDateNZ(r.ld) : '没填'}</td><td class="${td}">${formatDateNZ(r.bd)}</td><td class="${td} text-right font-mono">${m(jobIncome(r.j))}</td></tr>`).join('')}</table>` : '<div class="text-[11px] text-slate-500 mt-1">没有。</div>';
+  const t3 = k.length ? `<table class="w-full text-[11px] text-slate-300 mt-1"><tr class="text-slate-500"><th class="text-left font-normal">客户</th><th class="text-left font-normal">收款日期</th><th class="text-left font-normal">方式</th><th class="text-right font-normal">金额（不含 GST）</th></tr>${k.slice(0, 30).map(x => `<tr class="border-t border-slate-700"><td class="${td}">${escapeHtml(x.c.name)}</td><td class="${td}">${formatDateNZ(x.ci.date)}</td><td class="${td}">${escapeHtml(x.ci.methods)}</td><td class="${td} text-right font-mono">${m(x.ci.amount)}</td></tr>`).join('')}</table>` : '<div class="text-[11px] text-slate-500 mt-1">没有。</div>';
   const t2 = u.length ? `<div class="text-[11px] text-amber-300 mt-1">${u.map(x => escapeHtml(x.c.name) + (x.j.date ? '（施工 ' + formatDateNZ(jobLastDate(x.j)) + '）' : '')).join('；')}</div>` : '<div class="text-[11px] text-slate-500 mt-1">没有。</div>';
-  return `<details class="bg-slate-800 border border-slate-700 rounded-2xl p-4"><summary class="cursor-pointer font-bold text-white text-sm list-none">🔎 核对：施工和 invoice 不在同一周（${rows.length}）· 已完工未开票（${u.length}） ▾</summary><div class="mt-2 text-xs text-slate-400">施工日期（多天按最后一天）和 invoice 日期不在同一周的工作，收入按 invoice 日期统计：</div>${t1}<div class="mt-3 text-xs text-slate-400">已完工但还没开 invoice（不计入收入）：</div>${t2}</details>`;
+  return `<details class="bg-slate-800 border border-slate-700 rounded-2xl p-4"><summary class="cursor-pointer font-bold text-white text-sm list-none">🔎 核对：施工和 invoice 不在同一周（${rows.length}）· Cash job（${k.length}） · 已完工没收款也没开票（${u.length}） ▾</summary><div class="mt-2 text-xs text-slate-400">施工日期（多天按最后一天）和 invoice 日期不在同一周的工作，收入按 invoice 日期统计：</div>${t1}<div class="mt-3 text-xs text-slate-400">💵 Cash job（没开 invoice，已计入收入，按收款日期、收多少算多少、不拆 GST）：</div>${t3}<div class="mt-3 text-xs text-slate-400">已完工但没收款、也没开 invoice（不计入收入）：</div>${t2}</details>`;
 }
 function isJobDone(j) { const st = j.status || ''; return !st || st.startsWith('Completed') || st.startsWith('Warranty'); }   // 没有状态的旧工作当作已完工
 function clientDoneArea(c) { let area = 0, n = 0; (c.jobs || []).forEach(j => { if (!isJobDone(j)) return; const g = jobGlassInfo(j); if (g.area > 0) { area += g.area; n++; } }); return { area: r2(area), n }; }
@@ -2253,6 +2262,8 @@ function jobIncome(j) { const inv = j.invoice; return r2(inv && inv.subtotal != 
 function tgtEvents(clients) {   // v14.23：生成了最终 invoice 就算完成，按 invoice 日期（定金发票不算）；已预约 = 有施工日期、还没开 invoice，多天按最后一天
   const done = [], booked = []; let rev = 0, area = 0;
   clients.forEach(c => (c.jobs || []).forEach(j => {
+    const ci = jobCashInfo(j);
+    if (ci) { done.push({ d: ci.date, v: ci.amount, cash: true }); const g = jobGlassInfo(j); if (g.area > 0) { rev += ci.amount; area += g.area; } return; }
     const v = jobIncome(j); if (!(v > 0)) return;
     const bd = jobBillDate(j);
     if (bd) { done.push({ d: bd, v }); const g = jobGlassInfo(j); if (g.area > 0) { rev += v; area += g.area; } }
@@ -2273,10 +2284,10 @@ function tgtStatus(lag, weekBase) {   // lag > 0 = 落后
   return { c: 'amber', label: `落后 ${salesMoney(lag)}` };
 }
 function tgtCardHtml(title, range, p, st, line1, line2) {
-  const scale = Math.max(p.need, p.done + p.booked, 1), dp = Math.min(100, p.done / scale * 100), bp = Math.min(100 - dp, p.booked / scale * 100), mk = Math.min(100, p.toNow / scale * 100);
+  const scale = Math.max(p.need, p.done + p.booked, 1), dp = Math.min(100, p.done / scale * 100), bp = Math.min(100 - dp, p.booked / scale * 100);
   return `<div class="bg-slate-800 border border-slate-700 rounded-2xl p-4"><div class="flex justify-between items-baseline gap-2"><span class="font-bold text-white text-sm">${title}</span><span class="text-[11px] text-slate-500">${range}</span></div>
     <div class="flex justify-between items-baseline mt-1 gap-2"><span class="text-xl font-bold text-white font-mono">${salesMoney(p.done)} <span class="text-xs font-normal text-slate-400">/ ${salesMoney(p.need)}</span></span><span class="text-[11px] px-2 py-0.5 rounded-md bg-${st.c}-500/15 text-${st.c}-300 border border-${st.c}-500/30 whitespace-nowrap">${st.label}</span></div>
-    <div class="relative h-3 rounded-full bg-slate-900 mt-2 overflow-hidden"><div class="absolute inset-y-0 left-0 bg-${st.c}-500" style="width:${dp}%"></div><div class="absolute inset-y-0 bg-${st.c}-500/25 border-l border-${st.c}-500/50" style="left:${dp}%;width:${bp}%"></div><div class="absolute -inset-y-0.5 w-0.5 bg-white" style="left:${mk}%"></div></div>
+    <div class="relative h-3 rounded-full bg-slate-900 mt-2 overflow-hidden"><div class="absolute inset-y-0 left-0 bg-${st.c}-500" style="width:${dp}%"></div><div class="absolute inset-y-0 bg-${st.c}-500/25 border-l border-${st.c}-500/50" style="left:${dp}%;width:${bp}%"></div></div>
     <div class="text-[11px] text-slate-400 mt-1.5 leading-relaxed">${line1}</div><div class="text-[11px] text-slate-300 leading-relaxed">${line2}</div></div>`;
 }
 function renderDashTargets(clients, today) {
@@ -2285,12 +2296,12 @@ function renderDashTargets(clients, today) {
   if (!es.length) { tgtCache = null; box.innerHTML = `<div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 flex justify-between items-center gap-3"><div><div class="font-bold text-white text-sm">🎯 目标</div><div class="text-xs text-slate-400 mt-0.5">还没有设置本财年目标。设好以后，这里会显示本周、本月、本财年的进度和排期参考。</div></div><button onclick="openPriceSettings()" class="px-3 py-2 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-bold whitespace-nowrap">设置目标</button></div>`; return; }
   const model = buildTargetModel(fyY, es, cfg.rest), ev = tgtEvents(clients); tgtCache = { model, ev, today };
   const dm = (x) => x.slice(8, 10) + '/' + x.slice(5, 7), ws = weekStartISO(today), we = isoAddDays(ws, 6), ms = today.slice(0, 8) + '01', me = (() => { const y = Number(today.slice(0, 4)), mo = Number(today.slice(5, 7)); return `${y}-${String(mo).padStart(2, '0')}-${String(new Date(y, mo, 0).getDate()).padStart(2, '0')}`; })();
-  const weekAvg = model.total / Math.max(1, model.W(model.from0, model.end) / 7), lagNow = r2(model.planCum(today) - evSum(ev.done, model.from0, today)), st = tgtStatus(lagNow, weekAvg);
+  const cardSt = (rem) => rem <= 0.005 ? { c: 'emerald', label: '已达标' } : { c: 'amber', label: `还差 ${salesMoney(rem)}` };   // v14.24：每张卡只看这一期还差多少
   const rate = (x) => ev.avgRate > 0 && x > 0 ? `，约 ${(x / ev.avgRate).toFixed(1)} m²` : '';
   const carryTxt = (p, unit) => p.carry > 0.5 ? `${unit}以前落后 ${salesMoney(p.carry)}` : p.carry < -0.5 ? `已超前 ${salesMoney(-p.carry)}` : '没有落后';
-  const mk = (title, range, a, b, unit) => { const p = tgtPeriod(model, ev, a, b, today); const l2 = p.remaining <= 0.005 ? `<span class="text-emerald-300">${unit}已达标，可以休息，或把新活排到后面</span>` : `已预约 ${salesMoney(p.booked)} · 还需安排 <b class="text-white">${salesMoney(p.toSchedule)}</b>${rate(p.toSchedule)}`; return tgtCardHtml(title, range, p, st, `原定${unit}基准 ${salesMoney(p.base)} · ${carryTxt(p, unit)} → ${unit}需要 ${salesMoney(p.need)}`, l2); };
+  const mk = (title, range, a, b, unit) => { const p = tgtPeriod(model, ev, a, b, today); const l2 = p.remaining <= 0.005 ? `<span class="text-emerald-300">${unit}已达标，可以休息，或把新活排到后面</span>` : `已预约 ${salesMoney(p.booked)} · 还需安排 <b class="text-white">${salesMoney(p.toSchedule)}</b>${rate(p.toSchedule)}`; return tgtCardHtml(title, range, p, cardSt(p.remaining), `原定${unit}基准 ${salesMoney(p.base)} · ${carryTxt(p, unit)} → ${unit}需要 ${salesMoney(p.need)}`, l2); };
   const yp = { need: model.total, done: evSum(ev.done, model.from0, model.end), booked: evSum(ev.booked, today, model.end), toNow: model.planCum(today) };
-  const yearCard = tgtCardHtml('本财年（4 月 1 日起）', `目标 ${salesMoney(model.total)} · 从 ${formatDateNZ(model.from0)} 起算`, yp, st, `按计划到今天应完成 ${salesMoney(model.planCum(today))} · 剩余约 ${(model.W(isoAddDays(today, 1), model.end) / 7).toFixed(1)} 个工作周（已扣除休息）`, `已预约 ${salesMoney(yp.booked)} · 离目标还差 ${salesMoney(Math.max(0, r2(model.total - yp.done)))}`);
+  const yearCard = tgtCardHtml('本财年（4 月 1 日起）', `目标 ${salesMoney(model.total)} · 从 ${formatDateNZ(model.from0)} 起算`, yp, cardSt(Math.max(0, r2(model.total - yp.done))), `剩余约 ${(model.W(isoAddDays(today, 1), model.end) / 7).toFixed(1)} 个工作周（已扣除休息）`, `已预约 ${salesMoney(yp.booked)} · 离目标还差 ${salesMoney(Math.max(0, r2(model.total - yp.done)))}`);
   box.innerHTML = mk('本周', `${dm(ws)} – ${dm(we)}`, ws, we, '本周') + mk('本月', `${Number(today.slice(5, 7))} 月`, ms, me, '本月') + yearCard
     + `<details class="bg-slate-800 border border-slate-700 rounded-2xl p-4"><summary class="cursor-pointer font-bold text-white text-sm list-none">📅 排期参考：接到新活，放哪一周 ▾</summary><div class="mt-2 space-y-2"><label class="block text-xs text-slate-400">新活金额 $（不含 GST，可以不填）<input id="dashNewJob" type="number" step="1" inputmode="numeric" oninput="renderPlannerBody()" class="mt-1 w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white font-mono"></label><div id="dashPlannerBody"></div></div></details>`;
   renderPlannerBody();
@@ -2343,8 +2354,8 @@ async function renderWorkloadBase() {
   const clients = await dbGetActiveClients(), today = todayISO(), ws = weekStartISO(today), fy = exportRangeOf('fy', today), fyp = exportRangeOf('fyprev', today);
   const jobs = []; let undated = 0;
   clients.forEach(c => (c.jobs || []).forEach(j => {
-    const d = jobBillDate(j); if (!d) return; const g = jobGlassInfo(j); if (!(g.area > 0)) return;
-    jobs.push({ d, area: g.area, price: g.price });
+    const ci = jobCashInfo(j), d = ci ? ci.date : jobBillDate(j); if (!d) return; const g = jobGlassInfo(j); if (!(g.area > 0)) return;
+    jobs.push({ d, area: g.area, price: ci ? ci.amount : g.price });
   }));
   const stat = (a, b) => { const l = jobs.filter(x => x.d >= a && x.d <= b), area = r2(l.reduce((s0, x) => s0 + x.area, 0)), rev = r2(l.reduce((s0, x) => s0 + x.price, 0)); return { n: l.length, area, rev, avg: area > 0 ? r2(rev / area) : 0 }; };
   const m = (x) => '$' + Number(x).toLocaleString('en-NZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
