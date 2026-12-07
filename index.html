@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="TintPro">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>TintPro Manager v14.22 Pro - Light & Salt / Bayview Edition</title>
+<title>TintPro Manager v14.23 Pro - Light & Salt / Bayview Edition</title>
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <script src="https://unpkg.com/lucide@1.61.0"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -101,7 +101,7 @@ body.cut-open #cutSheet { display: block; position: fixed; inset: 0; z-index: 99
       </div>
       <div class="min-w-0">
         <h1 class="text-sm md:text-base font-bold text-white flex items-center gap-1.5 md:gap-2 whitespace-nowrap">
-          TintPro<span class="hidden md:inline"> Manager</span> <span class="text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30">v14.22<span class="hidden md:inline"> Pro</span></span>
+          TintPro<span class="hidden md:inline"> Manager</span> <span class="text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30">v14.23<span class="hidden md:inline"> Pro</span></span>
         </h1>
         <p class="hidden md:block text-[11px] text-slate-400">Light and Salt Ltd t/a Bayview Window Tinting</p>
       </div>
@@ -1156,7 +1156,7 @@ function depPrompt(c, j, cur) {
     const fld = 'mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white font-mono';
     ov.innerHTML = `<div class="bg-slate-800 border border-slate-600 rounded-2xl p-4 w-full max-w-md space-y-3 text-sm text-slate-200 max-h-full overflow-y-auto">
       <h3 class="text-base font-bold text-white">定金发票 · ${escapeHtml(c.name)}</h3>
-      <p class="text-xs text-slate-400">${total > 0 ? `报价含 GST 总价 <b class="text-white">$${total.toFixed(2)}</b>，定金按它的百分比算。` : '这个工作还没有报价金额，请直接填定金金额（含 GST）。'}${j.date ? ` 预约：${escapeHtml(formatDateNZ(j.date))}${j.time ? ' ' + escapeHtml(j.time) : ''}。` : ' 还没填施工日期，取消条款里不会写具体时间。'}</p>
+      <p class="text-xs text-slate-400">${total > 0 ? `报价含 GST 总价 <b class="text-white">$${total.toFixed(2)}</b>，定金按它的百分比算。` : '这个工作还没有报价金额，请直接填定金金额（含 GST）。'}${j.date ? ` 预约：${escapeHtml(jobDaysText(j, true))}。` : ' 还没填施工日期，取消条款里不会写具体时间。'}</p>
       <div class="grid grid-cols-2 gap-2"><label class="block text-xs text-slate-400">定金 %<input id="depPct" type="number" min="0" max="100" step="1" value="${pct0}" class="${fld}"></label>
       <label class="block text-xs text-slate-400">定金金额（含 GST）$<input id="depAmt" type="number" step="0.01" value="${amt0 || ''}" class="${fld}"></label></div>
       <label class="block text-xs text-slate-400">付款截止日<input id="depDue" type="date" value="${due0}" class="${fld}"></label>
@@ -1204,7 +1204,7 @@ function renderDepositDocument(c, j) {
   g('pInvNum').textContent = d.number; g('pInvDate').textContent = formatDateNZ(d.date); g('pDueDate').textContent = formatDateNZ(d.due); g('pBankRefText').textContent = d.number;
   g('pClientName').textContent = c.name;
   const ap = []; if (c.address && !/^address tbd$/i.test(c.address.trim())) ap.push(c.address.trim()); if (c.suburb) ap.push(c.suburb);
-  setPrintLine('pClientAddress', ap.join(', ')); setPrintLine('pClientPhone', c.phone ? 'Phone: ' + c.phone : ''); setPrintLine('pJobSite', j.date ? 'Booking: ' + formatDateNZ(j.date) + (j.time ? ' ' + j.time : '') : '');
+  setPrintLine('pClientAddress', ap.join(', ')); setPrintLine('pClientPhone', c.phone ? 'Phone: ' + c.phone : ''); setPrintLine('pJobSite', j.date ? 'Booking: ' + jobDaysText(j, true) : '');
   g('pInvoiceThead').innerHTML = '<tr class="text-slate-700 font-bold bg-slate-100"><th class="p-2.5 w-3/4">Description</th><th class="p-2.5 text-right whitespace-nowrap">Amount (incl. GST)</th></tr>';
   const scope = String(j.title || '').split('\n').map(x => x.trim()).filter(Boolean);
   const dsc = d.quoteTotal > 0 ? `Deposit – ${d.pct}% of ${d.quoteNumber ? 'Quote ' + escapeHtml(d.quoteNumber) : 'the agreed price'} (total $${Number(d.quoteTotal).toFixed(2)} incl. GST)` : 'Deposit';
@@ -1480,7 +1480,7 @@ async function syncToCloud(showAlert = false) {
     else if ((settingsOut.updatedAt || 0) > csUp) settingsCloudChanged = true;
 
     if (!fileId || m.cloudChanged || settingsCloudChanged) {
-      const fileContent = JSON.stringify({ version: 'v14.22', updatedAt: new Date().toISOString(), clients: m.merged, deleted: m.del, settings: settingsOut });
+      const fileContent = JSON.stringify({ version: 'v14.23', updatedAt: new Date().toISOString(), clients: m.merged, deleted: m.del, settings: settingsOut });
       let up;
       if (fileId) {
         up = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`, {
@@ -1714,14 +1714,14 @@ function emFillDefaults(tpl) {
   const el = id => document.getElementById(id);
   const job = (emailCtx && emailCtx.job) || null;
   const inv = job && job.invoice;
-  if (tpl === 'deposit') { const d = job && job.deposit; el('emInv').value = d ? d.number : ''; el('emTotal').value = d ? Number(d.amount).toFixed(2) : ''; el('emDue').value = d && d.due ? formatDateNZ(d.due) : ''; el('emWorkDate').value = job && job.date ? formatDateNZ(job.date) : ''; return; }
+  if (tpl === 'deposit') { const d = job && job.deposit; el('emInv').value = d ? d.number : ''; el('emTotal').value = d ? Number(d.amount).toFixed(2) : ''; el('emDue').value = d && d.due ? formatDateNZ(d.due) : ''; el('emWorkDate').value = job && job.date ? jobDaysText(job) : ''; return; }
   if (tpl === 'quote' || tpl === 'quote_followup') {
     el('emTotal').value = job && job.price ? r2(parseFloat(job.price) + gstOf(parseFloat(job.price))).toFixed(2) : '';
     el('emInv').value = '';
     el('emDue').value = '';
     el('emWorkDate').value = '';
   } else {
-    el('emWorkDate').value = job && job.date ? formatDateNZ(job.date) : '';
+    el('emWorkDate').value = job && job.date ? jobDaysText(job) : '';
     el('emInv').value = inv ? (inv.invNumber || '') : '';
     const pi = payInfo(job);
     el('emTotal').value = pi ? pi.out.toFixed(2) : '';
@@ -2180,6 +2180,41 @@ function jobGlassText(j, withTitle) {
   const body = g.area > 0 ? `${g.area.toFixed(2)} m² ${g.quoted ? '×' : '·'} ${g.rate > 0 ? m(g.rate) + '/m²' + (g.quoted ? '' : '（折算）') : ''} ${g.price > 0 ? '= ' + m(g.price) : ''}` : `总价 ${m(g.price)}（没有尺寸）`;
   return (title ? title + ' · ' : '') + body.replace(/\s+/g, ' ').trim() + (isJobDone(j) ? '' : '（未完工，不计入累计）');
 }
+// ---- v14.23：多天施工（第 1 天仍是 j.date / j.time；额外的天在 j.extraDays [{date,time}]）+ 按发 invoice 的日期统计 ----
+function jobDays(j) {
+  const a = []; if (j && j.date) a.push({ date: j.date, time: j.time || '' });
+  ((j && j.extraDays) || []).forEach(x => { if (x && /^\d{4}-\d{2}-\d{2}$/.test(x.date || '')) a.push({ date: x.date, time: x.time || '' }); });
+  a.sort((x, y) => x.date.localeCompare(y.date) || (x.time || '').localeCompare(y.time || '')); a.forEach((x, i) => { x.n = i + 1; x.total = a.length; }); return a;
+}
+function jobLastDate(j) { const d = jobDays(j); return d.length ? d[d.length - 1].date : ''; }
+function jobBillDate(j) { const inv = j && j.invoice; return (inv && inv.invDate && Number(inv.grandTotal) > 0) ? String(inv.invDate) : ''; }
+function jobDaysText(j, timeIfSingle) {
+  const d = jobDays(j); if (!d.length) return '';
+  if (d.length === 1) return formatDateNZ(d[0].date) + (timeIfSingle && d[0].time ? ' ' + d[0].time : '');
+  return d.map(x => formatDateNZ(x.date) + (x.time ? ' ' + x.time : '')).join(', ');
+}
+function extraDaysHtml(job) {
+  const id = job.id, xs = job.extraDays || [], inp = 'bg-slate-800 border border-slate-700 rounded-lg p-1.5 text-xs text-white';
+  const rows = xs.map((x, i) => `<div class="flex gap-2 items-end"><div class="flex-1"><label class="text-[10px] text-slate-400 block">第 ${i + 2} 天（日期）</label><input type="date" value="${escapeHtml(x.date || '')}" oninput="setExtraDay('${id}', ${i}, 'date', this.value)" class="w-full ${inp}"></div><div class="w-28"><label class="text-[10px] text-slate-400 block">开始时间</label><input type="time" value="${escapeHtml(x.time || '')}" oninput="setExtraDay('${id}', ${i}, 'time', this.value)" class="w-full ${inp}"></div><button type="button" onclick="removeExtraDay('${id}', ${i})" class="h-8 px-2 text-rose-400 font-bold">✕</button></div>`).join('');
+  return `<div class="space-y-2">${rows}<div class="flex items-center gap-2"><button type="button" onclick="addExtraDay('${id}')" class="text-xs px-3 h-8 rounded-lg bg-slate-700 hover:bg-slate-600 text-sky-300">＋ 再加一天</button>${job.date ? '' : '<span class="text-[10px] text-slate-500">先填上面的施工日期（第 1 天）</span>'}</div></div>`;
+}
+function addExtraDay(jobId) { const j = modalJob(jobId); if (!j) return; j.extraDays = j.extraDays || []; const last = jobDays(j).slice(-1)[0]; j.extraDays.push({ date: last ? isoAddDays(last.date, 1) : '', time: (last && last.time) || j.time || '' }); clientModalDirty = true; renderClientJobsList(); }
+function setExtraDay(jobId, i, f, v) { const j = modalJob(jobId); if (j && j.extraDays && j.extraDays[i]) { j.extraDays[i][f] = v; clientModalDirty = true; } }
+function removeExtraDay(jobId, i) { const j = modalJob(jobId); if (j && j.extraDays) { j.extraDays.splice(i, 1); if (!j.extraDays.length) delete j.extraDays; clientModalDirty = true; renderClientJobsList(); } }
+function unbilledJobs(clients) { const out = []; clients.forEach(c => (c.jobs || []).forEach(j => { if ((j.status || '').startsWith('Completed') && !jobBillDate(j) && (jobIncome(j) > 0 || (j.panels || []).length)) out.push({ c, j }); })); return out; }
+function unbilledHtml(clients) {
+  const u = unbilledJobs(clients); if (!u.length) return '';
+  return `<div class="text-[11px] text-amber-300 px-1">⚠️ 已完工但还没开 invoice：${u.length} 个（不计入收入）：${u.slice(0, 5).map(x => escapeHtml(x.c.name)).join('、')}${u.length > 5 ? ' 等' : ''}</div>`;
+}
+function billingCheckHtml(clients) {   // 施工日期和 invoice 日期不在同一周的工作 + 已完工未开票
+  const rows = [], m = (x) => '$' + Number(x).toLocaleString('en-NZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  clients.forEach(c => (c.jobs || []).forEach(j => { const bd = jobBillDate(j), ld = jobLastDate(j); if (!bd) return; if (!ld || weekStartISO(ld) !== weekStartISO(bd)) rows.push({ c, j, bd, ld }); }));
+  rows.sort((a, b) => b.bd.localeCompare(a.bd));
+  const u = unbilledJobs(clients), td = 'py-1 pr-2 align-top';
+  const t1 = rows.length ? `<table class="w-full text-[11px] text-slate-300 mt-1"><tr class="text-slate-500"><th class="text-left font-normal">客户</th><th class="text-left font-normal">施工</th><th class="text-left font-normal">invoice</th><th class="text-right font-normal">不含 GST</th></tr>${rows.slice(0, 30).map(r => `<tr class="border-t border-slate-700"><td class="${td}">${escapeHtml(r.c.name)}</td><td class="${td}">${r.ld ? formatDateNZ(r.ld) : '没填'}</td><td class="${td}">${formatDateNZ(r.bd)}</td><td class="${td} text-right font-mono">${m(jobIncome(r.j))}</td></tr>`).join('')}</table>` : '<div class="text-[11px] text-slate-500 mt-1">没有。</div>';
+  const t2 = u.length ? `<div class="text-[11px] text-amber-300 mt-1">${u.map(x => escapeHtml(x.c.name) + (x.j.date ? '（施工 ' + formatDateNZ(jobLastDate(x.j)) + '）' : '')).join('；')}</div>` : '<div class="text-[11px] text-slate-500 mt-1">没有。</div>';
+  return `<details class="bg-slate-800 border border-slate-700 rounded-2xl p-4"><summary class="cursor-pointer font-bold text-white text-sm list-none">🔎 核对：施工和 invoice 不在同一周（${rows.length}）· 已完工未开票（${u.length}） ▾</summary><div class="mt-2 text-xs text-slate-400">施工日期（多天按最后一天）和 invoice 日期不在同一周的工作，收入按 invoice 日期统计：</div>${t1}<div class="mt-3 text-xs text-slate-400">已完工但还没开 invoice（不计入收入）：</div>${t2}</details>`;
+}
 function isJobDone(j) { const st = j.status || ''; return !st || st.startsWith('Completed') || st.startsWith('Warranty'); }   // 没有状态的旧工作当作已完工
 function clientDoneArea(c) { let area = 0, n = 0; (c.jobs || []).forEach(j => { if (!isJobDone(j)) return; const g = jobGlassInfo(j); if (g.area > 0) { area += g.area; n++; } }); return { area: r2(area), n }; }
 function jobGlassLineHtml(j) {
@@ -2215,12 +2250,13 @@ function buildTargetModel(fyY, entries, rest, upTo) {   // upTo：只用这个�
   return { start, end, from0, W, planCum, total: segs.length ? segs[segs.length - 1].amount : 0, has: segs.length > 0 };
 }
 function jobIncome(j) { const inv = j.invoice; return r2(inv && inv.subtotal != null ? inv.subtotal : (Number(j.price) || (j.quote && Number(j.quote.subtotal)) || 0)); }
-function tgtEvents(clients) {   // 已完工的按完工日期；已确认/已预约且有施工日期的算“已预约”
+function tgtEvents(clients) {   // v14.23：生成了最终 invoice 就算完成，按 invoice 日期（定金发票不算）；已预约 = 有施工日期、还没开 invoice，多天按最后一天
   const done = [], booked = []; let rev = 0, area = 0;
   clients.forEach(c => (c.jobs || []).forEach(j => {
     const v = jobIncome(j); if (!(v > 0)) return;
-    if (isJobDone(j)) { const d = j.date || (j.invoice && j.invoice.invDate) || ''; if (d) { done.push({ d, v }); const g = jobGlassInfo(j); if (g.area > 0) { rev += v; area += g.area; } } }
-    else if (/^(Confirmed|Scheduled)/.test(j.status || '') && j.date) booked.push({ d: j.date, v });
+    const bd = jobBillDate(j);
+    if (bd) { done.push({ d: bd, v }); const g = jobGlassInfo(j); if (g.area > 0) { rev += v; area += g.area; } }
+    else if (/^(Confirmed|Scheduled)/.test(j.status || '')) { const ld = jobLastDate(j); if (ld) booked.push({ d: ld, v }); }
   }));
   return { done, booked, avgRate: area > 0 ? r2(rev / area) : 0 };
 }
@@ -2258,6 +2294,7 @@ function renderDashTargets(clients, today) {
   box.innerHTML = mk('本周', `${dm(ws)} – ${dm(we)}`, ws, we, '本周') + mk('本月', `${Number(today.slice(5, 7))} 月`, ms, me, '本月') + yearCard
     + `<details class="bg-slate-800 border border-slate-700 rounded-2xl p-4"><summary class="cursor-pointer font-bold text-white text-sm list-none">📅 排期参考：接到新活，放哪一周 ▾</summary><div class="mt-2 space-y-2"><label class="block text-xs text-slate-400">新活金额 $（不含 GST，可以不填）<input id="dashNewJob" type="number" step="1" inputmode="numeric" oninput="renderPlannerBody()" class="mt-1 w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white font-mono"></label><div id="dashPlannerBody"></div></div></details>`;
   renderPlannerBody();
+  box.insertAdjacentHTML('beforeend', unbilledHtml(clients));
 }
 function renderQuoteStats(clients, today) {   // v14.15：近 90 天报价的成交情况
   const el = document.getElementById('dashQuoteStats'); if (!el) return;
@@ -2299,15 +2336,14 @@ function targetHistoryHtml(clients, today) {   // 过去的周和月：按“当
   const wk = []; for (let i = 1; i <= 12; i++) { const a = isoAddDays(ws0, -7 * i), l = line(`${dm(a)} – ${dm(isoAddDays(a, 6))}`, a, isoAddDays(a, 6)); if (l && isoAddDays(a, 6) >= `${tgtFyYear(a)}-04-01`) wk.push(l); }
   const mo = []; { const y0 = fyNow, cy = Number(today.slice(0, 4)), cm = Number(today.slice(5, 7)); let y = y0, m = 4; while (y < cy || (y === cy && m < cm)) { const a = `${y}-${String(m).padStart(2, '0')}-01`, b = `${y}-${String(m).padStart(2, '0')}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`, l = line(`${y} 年 ${m} 月`, a, b); if (l) mo.push(l); m++; if (m > 12) { m = 1; y++; } } }
   const tbl = (title, list) => !list.length ? '' : `<div class="bg-slate-800 border border-slate-700 rounded-2xl p-4"><div class="flex justify-between items-baseline mb-2"><span class="font-bold text-white text-sm">${title}</span><span class="text-[11px] text-slate-400">达标 ${list.filter(x => x.ok).length} / ${list.length}</span></div><table class="w-full text-xs text-slate-300"><thead><tr class="text-slate-500"><th class="text-left font-normal pb-1">期间</th><th class="text-right font-normal">需要</th><th class="text-right font-normal">实际</th><th class="text-right font-normal">累计</th></tr></thead><tbody>${list.map(x => `<tr class="border-t border-slate-700"><td class="py-1.5">${x.ok ? '✓' : '✗'} ${x.label}</td><td class="text-right font-mono">${salesMoney(x.p.need)}</td><td class="text-right font-mono">${salesMoney(x.p.done)}</td><td class="text-right font-mono ${x.lagEnd > 0.005 ? 'text-amber-300' : 'text-emerald-300'}">${x.lagEnd > 0.005 ? '落后 ' + salesMoney(x.lagEnd) : '超前 ' + salesMoney(-x.lagEnd)}</td></tr>`).join('')}</tbody></table></div>`;
-  return tbl('目标达成记录 · 最近 12 周', wk) + tbl('目标达成记录 · 本财年各月', mo.reverse()) + `<p class="text-[11px] text-slate-500 px-1">税后收入（不含 GST），按完工日期；“需要”是那一期开始时，按当时有效的目标算出来的数字（含以前的超前或落后）；“累计”是那一期结束时的总超前或落后。</p>`;
+  return tbl('目标达成记录 · 最近 12 周', wk) + tbl('目标达成记录 · 本财年各月', mo.reverse()) + `<p class="text-[11px] text-slate-500 px-1">税后收入（不含 GST），按 invoice 日期；“需要”是那一期开始时，按当时有效的目标算出来的数字（含以前的超前或落后）；“累计”是那一期结束时的总超前或落后。</p>`;
 }
 async function renderWorkloadBase() {
   const body = document.getElementById('workloadBody'); if (!body) return;
   const clients = await dbGetActiveClients(), today = todayISO(), ws = weekStartISO(today), fy = exportRangeOf('fy', today), fyp = exportRangeOf('fyprev', today);
   const jobs = []; let undated = 0;
   clients.forEach(c => (c.jobs || []).forEach(j => {
-    if (!isJobDone(j)) return; const g = jobGlassInfo(j); if (!(g.area > 0)) return;
-    const d = j.date || (j.invoice && j.invoice.invDate) || ''; if (!d) { undated++; return; }
+    const d = jobBillDate(j); if (!d) return; const g = jobGlassInfo(j); if (!(g.area > 0)) return;
     jobs.push({ d, area: g.area, price: g.price });
   }));
   const stat = (a, b) => { const l = jobs.filter(x => x.d >= a && x.d <= b), area = r2(l.reduce((s0, x) => s0 + x.area, 0)), rev = r2(l.reduce((s0, x) => s0 + x.price, 0)); return { n: l.length, area, rev, avg: area > 0 ? r2(rev / area) : 0 }; };
@@ -2322,9 +2358,9 @@ async function renderWorkloadBase() {
   const tbl = (title, head, rs) => `<div class="bg-slate-800 border border-slate-700 rounded-2xl p-4"><div class="font-bold text-white text-sm mb-2">${title}</div><table class="w-full text-xs text-slate-300"><thead><tr class="text-slate-500"><th class="text-left font-normal pb-1">${head}</th><th class="text-right font-normal">m²</th><th class="text-right font-normal">工作</th><th class="text-right font-normal">平均 $/m²</th></tr></thead><tbody>${rs.join('')}</tbody></table></div>`;
   body.innerHTML = card('本周', rg(ws, isoAddDays(ws, 6)), stat(ws, isoAddDays(ws, 6))) + card('本月', rg(today.slice(0, 8) + '01', monthEnd(cy, cm)), stat(today.slice(0, 8) + '01', monthEnd(cy, cm))) + card('本财年（4 月 1 日起）', rg(fy.start, fy.end), stat(fy.start, fy.end)) + card('上一财年', rg(fyp.start, fyp.end), stat(fyp.start, fyp.end))
     + tbl('本财年 · 按月', '月份', rows.reverse()) + tbl('最近 12 周 · 按周（周一起）', '周', wrows)
-    + `<p class="text-[11px] text-slate-500 px-1">只统计已完工（含售后/争议中、没有状态的旧工作）的工作，按施工日期归入周/月（没有施工日期的用发票日期）。面积是你输入的尺寸，已勾选的区域，不取整。平均每平方米 = 不含 GST 收入 ÷ 面积（含上门费和其他费用）。${undated ? `<br>有 ${undated} 个已完工工作没有任何日期，没有计入。` : ''}</p>`;
+    + `<p class="text-[11px] text-slate-500 px-1">只统计已生成 invoice 的工作，按 invoice 日期归入周/月（invoice 改了，这里跟着变；已完工但没开 invoice 的不计入，见下面的核对）。面积是你输入的尺寸，已勾选的区域，不取整。平均每平方米 = 不含 GST 收入 ÷ 面积（含上门费和其他费用）。</p>`;
 }
-async function renderWorkload() { await renderWorkloadBase(); const b = document.getElementById('workloadBody'); if (b) b.insertAdjacentHTML('beforeend', targetHistoryHtml(await dbGetActiveClients(), todayISO())); }
+async function renderWorkload() { await renderWorkloadBase(); const b = document.getElementById('workloadBody'); if (b) { const cs = await dbGetActiveClients(); b.insertAdjacentHTML('beforeend', targetHistoryHtml(cs, todayISO()) + billingCheckHtml(cs)); } }
 // ---- v14.6：发票列表（按月/按周分组、状态筛选、搜索、缺号提示、付款记录面板）----
 const invView = { group: 'month', status: 'all', kind: 'inv' };
 let invPanelCtx = null;
@@ -2990,9 +3026,9 @@ async function renderDashboard() {
   const one = (j) => escapeHtml(String(j.title || '').split('\n')[0] || '(未命名工作)');
   const mapLink = (c) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([c.address && !/^address tbd$/i.test(c.address.trim()) ? c.address : '', c.suburb, 'New Zealand'].filter(Boolean).join(', '));
   const wk = [];
-  clients.forEach(c => (c.jobs || []).forEach(j => { if (j.date && j.date >= today && j.date <= end && !(j.status || '').startsWith('Completed') && !(j.status || '').startsWith('NoResponse')) wk.push({ c, j }); }));
-  wk.sort((a, b) => a.j.date.localeCompare(b.j.date) || (a.j.time || '99:99').localeCompare(b.j.time || '99:99'));
-  document.getElementById('dashWeek').innerHTML = wk.map(({ c, j }) => `<div class="flex justify-between items-center gap-2 bg-slate-900 rounded-xl px-3 py-2"><div class="min-w-0"><div class="text-sm text-white truncate">${j.date.slice(8)}/${j.date.slice(5, 7)}${j.time ? ' ' + escapeHtml(j.time) : ''} · ${escapeHtml(c.name)}</div><div class="text-[11px] text-slate-400 truncate">${one(j)} · ${escapeHtml(c.suburb || '')}</div></div><div class="flex gap-1 shrink-0">${c.phone ? `<a href="tel:${escapeHtml(String(c.phone).replace(/[^\d+]/g, ''))}" class="px-2 py-1 bg-emerald-600 text-white rounded-lg text-xs">📞</a>` : ''}<a href="${mapLink(c)}" target="_blank" rel="noopener" class="px-2 py-1 bg-sky-600 text-white rounded-lg text-xs">🗺️</a></div></div>`).join('') || '<p class="text-xs text-slate-500">未来 7 天没有安排</p>';
+  clients.forEach(c => (c.jobs || []).forEach(j => { if ((j.status || '').startsWith('Completed') || (j.status || '').startsWith('NoResponse')) return; jobDays(j).forEach(d => { if (d.date >= today && d.date <= end) wk.push({ c, j, d }); }); }));
+  wk.sort((a, b) => a.d.date.localeCompare(b.d.date) || (a.d.time || '99:99').localeCompare(b.d.time || '99:99'));
+  document.getElementById('dashWeek').innerHTML = wk.map(({ c, j, d }) => `<div class="flex justify-between items-center gap-2 bg-slate-900 rounded-xl px-3 py-2"><div class="min-w-0"><div class="text-sm text-white truncate">${d.date.slice(8)}/${d.date.slice(5, 7)}${d.time ? ' ' + escapeHtml(d.time) : ''} · ${escapeHtml(c.name)}${d.total > 1 ? ' · 第' + d.n + '/' + d.total + '天' : ''}</div><div class="text-[11px] text-slate-400 truncate">${one(j)} · ${escapeHtml(c.suburb || '')}</div></div><div class="flex gap-1 shrink-0">${c.phone ? `<a href="tel:${escapeHtml(String(c.phone).replace(/[^\d+]/g, ''))}" class="px-2 py-1 bg-emerald-600 text-white rounded-lg text-xs">📞</a>` : ''}<a href="${mapLink(c)}" target="_blank" rel="noopener" class="px-2 py-1 bg-sky-600 text-white rounded-lg text-xs">🗺️</a></div></div>`).join('') || '<p class="text-xs text-slate-500">未来 7 天没有安排</p>';
   const due = [];
   clients.forEach(c => (c.jobs || []).forEach(j => { const p = payInfo(j); if (p && p.out > 0.005) due.push({ c, j, p }); }));
   const order = { overdue: 0, partial: 1, unpaid: 2 };
@@ -3927,7 +3963,7 @@ async function renderCalendar() {
       clients.forEach(c => {
         (c.jobs || []).forEach(j => {
           const jt = String(j.title || '').split('\n')[0];
-          if (j.date && (j.date === dateKey || j.jobDate === dateKey)) dayEvents.push({ type: 'scheduled', name: c.name, job: jt, time: j.time || '', clientId: c.id });
+          { const dys = jobDays(j); dys.forEach(dy => { if (dy.date === dateKey) dayEvents.push({ type: 'scheduled', name: c.name, job: jt, time: dy.time || '', dayNo: dy.n, dayTotal: dy.total, clientId: c.id }); }); if (j.jobDate === dateKey && !dys.some(dy => dy.date === dateKey)) dayEvents.push({ type: 'scheduled', name: c.name, job: jt, time: j.time || '', clientId: c.id }); }
           const qd = j.quoteDate || (j.quote && j.quote.date);
           if (qd === dateKey) dayEvents.push({ type: 'quote', name: c.name, job: jt, number: (j.quote && j.quote.number) || '', clientId: c.id });
         });
@@ -3945,7 +3981,7 @@ async function renderCalendar() {
       // 电脑：格子里显示完整名称
       const full = createSafeElement('div', 'hidden sm:block');
       dayEvents.forEach(ev => {
-        const text = ev.type === 'quote' ? `${ev.name} (报价${ev.number ? ' ' + ev.number : ''})` : `${ev.time ? ev.time + ' ' : ''}${ev.name} (${ev.job || '工作'})`;
+        const text = ev.type === 'quote' ? `${ev.name} (报价${ev.number ? ' ' + ev.number : ''})` : `${ev.time ? ev.time + ' ' : ''}${ev.name} (${ev.job || '工作'})${ev.dayTotal > 1 ? ' · 第' + ev.dayNo + '/' + ev.dayTotal + '天' : ''}`;
         const evDiv = createSafeElement('div', `cal-event ${ev.type}`, text);
         evDiv.onclick = (e) => { e.stopPropagation(); openClientModal(ev.clientId); };
         full.appendChild(evDiv);
@@ -3976,7 +4012,7 @@ async function renderCalendar() {
         evs.forEach(ev => {
           const row = createSafeElement('button', `w-full text-left rounded-xl p-3 mb-2 border ${ev.type === 'quote' ? 'bg-amber-500/10 border-amber-500/30' : 'bg-sky-500/10 border-sky-500/30'}`);
           row.type = 'button';
-          row.appendChild(createSafeElement('div', `text-[11px] font-bold ${ev.type === 'quote' ? 'text-amber-300' : 'text-sky-300'}`, ev.type === 'quote' ? '报价' + (ev.number ? ' · ' + ev.number : '') : '施工' + (ev.time ? ' · ' + ev.time : '')));
+          row.appendChild(createSafeElement('div', `text-[11px] font-bold ${ev.type === 'quote' ? 'text-amber-300' : 'text-sky-300'}`, ev.type === 'quote' ? '报价' + (ev.number ? ' · ' + ev.number : '') : '施工' + (ev.dayTotal > 1 ? ' · 第 ' + ev.dayNo + '/' + ev.dayTotal + ' 天' : '') + (ev.time ? ' · ' + ev.time : '')));
           row.appendChild(createSafeElement('div', 'text-sm text-white font-semibold', ev.name));
           if (ev.job) row.appendChild(createSafeElement('div', 'text-xs text-slate-400 mt-0.5', ev.job));
           row.onclick = () => openClientModal(ev.clientId);
@@ -4095,6 +4131,7 @@ function renderClientJobsList() {
         <div><label class="text-[10px] text-slate-400 block">价格 $（不含 GST）</label><input type="number" step="0.01" value="${job.price || ''}" oninput="updateJobField('${job.id}', 'price', this.value)" class="w-full bg-slate-800 border border-slate-700 rounded-lg p-1.5 text-xs text-white font-mono"></div>
         <div><label class="text-[10px] text-slate-400 block">状态</label><select onchange="updateJobField('${job.id}', 'status', this.value)" class="w-full bg-slate-800 border border-slate-700 rounded-lg p-1.5 text-xs text-white">${JOB_STATUSES.map(st => `<option value="${st}"${normStatus(job.status || 'Completed 已完工') === st ? ' selected' : ''}>${statusZh(st)}</option>`).join('')}</select></div>
       </div>
+      ${extraDaysHtml(job)}
       ${jobGlassLineHtml(job)}
       ${panelsHtml(job)}
       ${quoteHtml(job)}
