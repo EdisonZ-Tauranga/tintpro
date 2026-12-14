@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="TintPro">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>TintPro Manager v14.24 Pro - Light & Salt / Bayview Edition</title>
+<title>TintPro Manager v14.25 Pro - Light & Salt / Bayview Edition</title>
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <script src="https://unpkg.com/lucide@1.61.0"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -101,7 +101,7 @@ body.cut-open #cutSheet { display: block; position: fixed; inset: 0; z-index: 99
       </div>
       <div class="min-w-0">
         <h1 class="text-sm md:text-base font-bold text-white flex items-center gap-1.5 md:gap-2 whitespace-nowrap">
-          TintPro<span class="hidden md:inline"> Manager</span> <span class="text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30">v14.24<span class="hidden md:inline"> Pro</span></span>
+          TintPro<span class="hidden md:inline"> Manager</span> <span class="text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30">v14.25<span class="hidden md:inline"> Pro</span></span>
         </h1>
         <p class="hidden md:block text-[11px] text-slate-400">Light and Salt Ltd t/a Bayview Window Tinting</p>
       </div>
@@ -114,6 +114,7 @@ body.cut-open #cutSheet { display: block; position: fixed; inset: 0; z-index: 99
       <button onclick="syncToCloud(true)" class="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs text-slate-200 transition">
         <i data-lucide="refresh-cw" class="w-4 h-4"></i> <span>同步</span><span id="syncDot" class="hidden w-2.5 h-2.5 rounded-full bg-orange-400 ring-2 ring-orange-400/30"></span>
       </button>
+      <button type="button" onclick="openRecover()" title="同步记录 / 撤回" class="px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs text-slate-200">📋</button>
       <button onclick="exportDataJSON()" class="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs text-slate-200 transition">
         <i data-lucide="download" class="w-4 h-4 text-emerald-400"></i> <span>导出</span>
       </button>
@@ -127,6 +128,7 @@ body.cut-open #cutSheet { display: block; position: fixed; inset: 0; z-index: 99
       <button type="button" onclick="syncToCloud(true)" class="flex items-center gap-1.5 px-3 h-9 rounded-lg bg-slate-700 active:bg-slate-600 text-xs font-semibold text-slate-200">
         <i data-lucide="refresh-cw" class="w-4 h-4"></i> <span>同步</span><span id="syncDotM" class="hidden w-2.5 h-2.5 rounded-full bg-orange-400 ring-2 ring-orange-400/30"></span>
       </button>
+      <button type="button" onclick="openRecover()" aria-label="同步记录" class="w-9 h-9 rounded-lg bg-slate-700 active:bg-slate-600 text-sm">📋</button>
       <button type="button" id="menuBtn" onclick="toggleMobileMenu()" aria-label="菜单" class="w-9 h-9 rounded-lg bg-slate-700 active:bg-slate-600 text-slate-200 text-lg leading-none">☰</button>
     </div>
     <input type="file" id="importFile" class="hidden" accept=".json" onchange="importDataJSON(event)">
@@ -868,6 +870,7 @@ function dbSaveClient(client) {
   return new Promise((resolve) => {
     if (!db) { resolve(false); return; }
     try {
+      try { client.editedBy = deviceName(); } catch (e) {}   // v14.25：记录是哪台设备改的
       const tx = db.transaction('clients', 'readwrite');
       tx.objectStore('clients').put(client);
       tx.oncomplete = () => { markLocalChange(); resolve(true); };
@@ -1344,6 +1347,7 @@ function mergeClientPair(l, c) {
   return { win, from: 'merged', added, swapped, dropped, conflict };
 }
 // 合并本地与云端：同一客户按工作合并；被删除的客户靠"删除记录"同步
+function sameContent(a, b) { const f = (c) => { const o = Object.assign({}, c); delete o.updatedAt; delete o.editedBy; delete o.photos; return JSON.stringify(o); }; return f(a) === f(b); }
 function mergeClientSets(localList, localDel, cloudList, cloudDel) {
   const now = Date.now();
   const del = {};
@@ -1354,7 +1358,7 @@ function mergeClientSets(localList, localDel, cloudList, cloudDel) {
   const L = new Map(localList.map(c => [String(c.id), c]));
   const C = new Map(cloudList.map(c => [String(c.id), c]));
   const ids = new Set([...L.keys(), ...C.keys()]);
-  const merged = [], localWrites = [], localRemoves = [], localBefore = [], merges = [], conflicts = [], lostCloud = [];
+  const merged = [], localWrites = [], localRemoves = [], localBefore = [], merges = [], conflicts = [], lostCloud = [], details = [];
   let toLocal = 0, toCloud = 0, removedLocal = 0, removedCloud = 0;
   ids.forEach(id => {
     const l = L.get(id), c = C.get(id);
@@ -1363,16 +1367,19 @@ function mergeClientSets(localList, localDel, cloudList, cloudDel) {
     else if (l) { win = l; from = 'local'; } else { win = c; from = 'cloud'; }
     if (del[id] !== undefined) {
       if ((win.updatedAt || 0) > del[id]) { delete del[id]; }          // 删除之后又被修改过：保留
-      else { if (l) { removedLocal++; localRemoves.push(l.id); localBefore.push(l); } if (c) removedCloud++; return; }
+      else { if (l) { removedLocal++; localRemoves.push(l.id); localBefore.push(l); details.push({ id, name: l.name || '', dir: 'removed', winBy: '', loseBy: l.editedBy || '', winTs: del[id], loser: l }); } if (c) removedCloud++; return; }
     }
     merged.push(win);
+    if (l && c && from !== 'same') { if (!sameContent(l, c)) details.push({ id, name: win.name || '', dir: from === 'cloud' ? 'toLocal' : from === 'local' ? 'toCloud' : 'merged', winBy: (from === 'cloud' ? c : l).editedBy || '', loseBy: (from === 'cloud' ? l : from === 'local' ? c : l).editedBy || '', winTs: win.updatedAt || 0, loser: from === 'local' ? c : l }); }
+    else if (c && !l) details.push({ id, name: win.name || '', dir: 'newFromCloud', winBy: c.editedBy || '' });
+    else if (l && !c) details.push({ id, name: win.name || '', dir: 'newToCloud', winBy: l.editedBy || '' });
     if (from === 'cloud' || from === 'merged') { toLocal++; localWrites.push(win); if (l) localBefore.push(l); }
     if (from === 'local' || from === 'merged') toCloud++;
   });
   const cloudDelKeys = Object.keys(cloudDel || {});
   const delKeys = Object.keys(del);
   const tombDiff = delKeys.length !== cloudDelKeys.length || delKeys.some(k => !(k in (cloudDel || {})));
-  return { merged, del, toLocal, toCloud, removedLocal, removedCloud, localWrites, localRemoves, localBefore, merges, conflicts, lostCloud,
+  return { merged, del, toLocal, toCloud, removedLocal, removedCloud, localWrites, localRemoves, localBefore, merges, conflicts, lostCloud, details,
            localChanged: toLocal > 0 || removedLocal > 0,
            cloudChanged: toCloud > 0 || removedCloud > 0 || tombDiff };
 }
@@ -1412,7 +1419,110 @@ function saveSyncSnapshot(list) {
   } catch (e) { /* 空间不够就算了，不影响同步 */ }
 }
 function addSyncLog(entry) {
-  try { const a = JSON.parse(localStorage.getItem(SLOG_KEY) || '[]'); a.push(Object.assign({ t: Date.now() }, entry)); while (a.length > 30) a.shift(); localStorage.setItem(SLOG_KEY, JSON.stringify(a)); } catch (e) {}
+  const t = Date.now();
+  try { const a = JSON.parse(localStorage.getItem(SLOG_KEY) || '[]'); a.push(Object.assign({ t }, entry)); while (a.length > 30) a.shift(); localStorage.setItem(SLOG_KEY, JSON.stringify(a)); } catch (e) {}
+  return t;
+}
+
+// ---- v14.25：设备名 / 同步结果卡片 / 同步记录 / 撤回 ----
+const DEV_KEY = 'tintpro_device_v1', UNDO_KEY = 'tintpro_undo_v1';
+function deviceName() { try { let d = localStorage.getItem(DEV_KEY); if (!d) { d = /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent) ? '手机' : '电脑'; localStorage.setItem(DEV_KEY, d); } return d; } catch (e) { return '本机'; } }
+function loadUndo() { try { return JSON.parse(localStorage.getItem(UNDO_KEY) || '[]') || []; } catch (e) { return []; } }
+function saveUndo(a) { try { localStorage.setItem(UNDO_KEY, JSON.stringify(a)); } catch (e) { try { localStorage.setItem(UNDO_KEY, JSON.stringify(a.slice(-1))); } catch (e2) {} } }
+function saveUndoEntry(t, details) {   // 只留最近 3 次同步里“被盖掉的那一版”（不含照片）
+  const items = (details || []).filter(d => d.loser).map(d => ({ id: d.id, name: d.name, dir: d.dir, winBy: d.winBy, loseBy: d.loseBy, winTs: d.winTs, loser: Object.assign({}, d.loser, { photos: [] }) }));
+  if (!items.length) return;
+  const a = loadUndo(); a.push({ t, device: deviceName(), items, done: {} }); while (a.length > 3) a.shift(); saveUndo(a);
+}
+function dbPutRaw(list) {   // 原样写回（不改时间、不记“本机有修改”）
+  return new Promise((resolve) => {
+    if (!db) { resolve(false); return; }
+    try { const tx = db.transaction('clients', 'readwrite'), st = tx.objectStore('clients'); list.forEach(c => st.put(c)); tx.oncomplete = () => resolve(true); tx.onerror = () => resolve(false); tx.onabort = () => resolve(false); } catch (e) { resolve(false); }
+  });
+}
+function whoTxt(by) { return by ? by : '来源未知'; }
+function syncGroupsHtml(items, esc) {
+  const names = (arr, f) => arr.slice(0, 6).map(f).join('、') + (arr.length > 6 ? ' 等 ' + arr.length + ' 位' : '');
+  const g = (dir) => items.filter(d => d.dir === dir), out = [];
+  const a = g('toLocal'), b = g('toCloud'), c = g('merged'), r = g('removed'), n1 = g('newFromCloud'), n2 = g('newToCloud');
+  if (a.length) out.push(`⬇ 云端的版本覆盖了本机 ${a.length} 位：${names(a, d => esc(d.name) + '（云端版本来自' + whoTxt(d.winBy) + '）')}`);
+  if (b.length) out.push(`⬆ 本机的版本覆盖了云端 ${b.length} 位：${names(b, d => esc(d.name) + '（被盖掉的是' + whoTxt(d.loseBy) + '的版本）')}`);
+  if (c.length) out.push(`🔀 两边合并 ${c.length} 位：${names(c, d => esc(d.name))}`);
+  if (r.length) out.push(`🗑 按云端的删除移除了 ${r.length} 位：${names(r, d => esc(d.name))}`);
+  if (n1.length) out.push(`➕ 云端新增到本机 ${n1.length} 位：${names(n1, d => esc(d.name) + '（' + whoTxt(d.winBy) + '建的）')}`);
+  if (n2.length) out.push(`➕ 本机新增到云端 ${n2.length} 位：${names(n2, d => esc(d.name))}`);
+  return out;
+}
+function showSyncCard(logT, details) {
+  try {
+    const esc = escapeHtml, lines = syncGroupsHtml(details, esc); if (!lines.length) return;
+    let box = document.getElementById('syncCard'); if (box) box.remove();
+    box = document.createElement('div'); box.id = 'syncCard';
+    box.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9998;width:min(94vw,440px);max-height:70vh;overflow:auto;background:#0f172a;border:1px solid #475569;border-radius:16px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.6);color:#e2e8f0;font-size:12px;line-height:1.5;';
+    const can = details.some(d => d.loser);
+    box.innerHTML = `<div style="font-weight:700;font-size:13px;margin-bottom:4px">☁️ 同步完成 · 这台是“${esc(deviceName())}”</div>${lines.map(x => `<div style="margin:3px 0">${x}</div>`).join('')}<div style="display:flex;gap:8px;margin-top:8px"><button type="button" onclick="document.getElementById('syncCard').remove(); openRecover()" style="flex:1;background:#0284c7;color:#fff;font-weight:700;border-radius:10px;padding:8px">${can ? '📋 查看记录 / 撤回' : '📋 查看记录'}</button><button type="button" onclick="document.getElementById('syncCard').remove()" style="background:#475569;color:#fff;font-weight:700;border-radius:10px;padding:8px 14px">关闭</button></div>`;
+    document.body.appendChild(box);
+  } catch (e) {}
+}
+function syncLogHtml() {
+  const esc = escapeHtml, tf = (t) => { const d = new Date(t), p = (n) => String(n).padStart(2, '0'); return `${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+  let log = []; try { log = JSON.parse(localStorage.getItem(SLOG_KEY) || '[]'); } catch (e) {}
+  const undo = loadUndo(), btn = 'text-[11px] px-2 py-1 rounded-lg bg-amber-600 text-white font-bold';
+  const rows = log.slice().reverse().map(e => {
+    if (e.error) return `<div class="text-xs text-rose-300 bg-slate-900 rounded-xl p-2">${tf(e.t)} · 同步失败：${esc(e.error)}</div>`;
+    if (e.undo) return `<div class="text-xs text-emerald-300 bg-slate-900 rounded-xl p-2">${tf(e.t)} · ${esc(e.device || '')} 撤回了 ${e.n || 0} 位：${esc((e.names || []).join('、'))}</div>`;
+    const u = undo.find(x => x.t === e.t), left = u ? u.items.filter(it => !(u.done || {})[it.id]) : [];
+    const head = `<div class="text-xs text-white font-bold">${tf(e.t)} · ${esc(e.device || '')}${e.device ? ' ' : ''}· 从云端更新 ${e.toLocal || 0} 位，上传 ${e.toCloud || 0} 位${e.removed ? '，移除 ' + e.removed + ' 位' : ''}</div>`;
+    const items = (e.items || []).map(d => { const canUndo = left.some(it => it.id === d.id); const lbl = { toLocal: '⬇ 云端覆盖本机（来自' + whoTxt(d.winBy) + '）', toCloud: '⬆ 本机覆盖云端（盖掉了' + whoTxt(d.loseBy) + '的版本）', merged: '🔀 合并', removed: '🗑 按云端删除移除', newFromCloud: '➕ 云端新增（' + whoTxt(d.winBy) + '建的）', newToCloud: '➕ 本机新增' }[d.dir] || d.dir; const done = u && (u.done || {})[d.id]; return `<div class="flex items-center justify-between gap-2 text-[11px] text-slate-300 border-t border-slate-800 py-1"><span><b class="text-white">${esc(d.name)}</b> · ${lbl}${done ? ' · <span class="text-emerald-300">已撤回</span>' : ''}</span>${canUndo ? `<button type="button" onclick="undoSyncUi(${e.t}, ['${String(d.id).replace(/'/g, '')}'])" class="${btn}">撤回</button>` : ''}</div>`; }).join('');
+    const more = (e.merges && e.merges.length) ? `<div class="text-[11px] text-amber-300">⚠ 两边都改过：${e.merges.slice(0, 4).map(x => esc(x.name)).join('、')}</div>` : '';
+    const all = left.length > 1 ? `<button type="button" onclick="undoSyncUi(${e.t}, null)" class="${btn} mt-1">撤回这次全部（${left.length} 位）</button>` : '';
+    return `<div class="bg-slate-900 rounded-xl p-2 space-y-0.5">${head}${items}${more}${all}</div>`;
+  }).join('');
+  return rows || '<div class="text-xs text-slate-500">还没有记录。</div>';
+}
+async function undoSyncUi(t, ids) {
+  const u = loadUndo().find(x => x.t === t); if (!u) { showToast('这次同步的撤回数据已经没有了', true); return; }
+  const picks = u.items.filter(it => (!ids || ids.includes(String(it.id))) && !(u.done || {})[it.id]); if (!picks.length) return;
+  const cur = new Map((await dbGetAllClients()).map(c => [String(c.id), c])), after = picks.filter(it => { const c = cur.get(String(it.id)); return c && it.dir !== 'removed' && (c.updatedAt || 0) !== it.winTs; });
+  const txt = `撤回 ${picks.length} 位客户：${picks.slice(0, 5).map(x => x.name).join('、')}${picks.length > 5 ? ' 等' : ''}\n\n被盖掉的那一版会回到本机和云端（保持原来的时间，照片不变）。\n撤回后请：先去另一台设备点同步，再回到这里再同步一次。` + (after.length ? `\n\n注意：${after.slice(0, 4).map(x => x.name).join('、')} 在那次同步之后你又改过，撤回会盖掉这些改动。` : '');
+  if (!confirm(txt)) return;
+  await undoSync(t, picks.map(x => x.id));
+}
+async function undoSync(t, ids) {
+  if (syncRunning) { showToast('正在同步，请稍后再撤回', true); return; }
+  if (!accessToken) { showToast('先连接 Google 再撤回（点 Google 按钮）', true); handleGoogleAuth(); return; }
+  const store = loadUndo(), u = store.find(x => x.t === t); if (!u) return;
+  const picks = u.items.filter(it => ids.includes(it.id) && !(u.done || {})[it.id]); if (!picks.length) return;
+  syncRunning = true;
+  try {
+    const auth = { 'Authorization': `Bearer ${accessToken}` };
+    const sr = await fetch(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent("name='bayview-backup.json' and trashed=false")}&orderBy=modifiedTime%20desc&fields=files(id,name,modifiedTime)`, { headers: auth });
+    if (sr.status === 401) { handleTokenExpired(); return; } if (!sr.ok) throw new Error('search ' + sr.status);
+    const fid = ((await sr.json()).files || [])[0]; if (!fid) throw new Error('云端找不到备份文件');
+    const dl = await fetch(`https://www.googleapis.com/drive/v3/files/${fid.id}?alt=media`, { headers: auth }); if (!dl.ok) throw new Error('download ' + dl.status);
+    const parsed = JSON.parse(await dl.text()), cloudList = Array.isArray(parsed) ? parsed : parsed.clients, cloudDel = (!Array.isArray(parsed) && parsed.deleted) || {}, cloudSettings = (!Array.isArray(parsed) && parsed.settings) || loadSettings();
+    const cm = new Map(cloudList.map(c => [String(c.id), c])), localAll = new Map((await dbGetAllClients()).map(c => [String(c.id), c])), restore = [], done = [], skipped = [], del = Object.assign({}, cloudDel), ltomb = loadTombstones();
+    picks.forEach(it => {
+      const k = String(it.id), cc = cm.get(k), lc = localAll.get(k);
+      if (it.dir !== 'removed' && cc && (cc.updatedAt || 0) !== it.winTs) { skipped.push(it.name); return; }   // 云端这位客户之后被别的设备改过
+      const r = Object.assign(JSON.parse(JSON.stringify(it.loser)), { photos: (lc && lc.photos) || (cc && cc.photos) || [] }); delete r.deletedAt;
+      if (it.dir === 'removed') { r.updatedAt = Date.now(); delete del[k]; delete ltomb[k]; }
+      cm.set(k, r); restore.push(r); done.push(it);
+    });
+    if (!done.length) { showToast('云端这些客户之后又被别的设备改过，没有撤回：' + skipped.join('、'), true); return; }
+    const body = JSON.stringify({ version: 'v14.25', updatedAt: new Date().toISOString(), clients: Array.from(cm.values()), deleted: del, settings: cloudSettings });
+    const up = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fid.id}?uploadType=media`, { method: 'PATCH', headers: { ...auth, 'Content-Type': 'application/json' }, body });
+    if (up.status === 401) { handleTokenExpired(); return; } if (!up.ok) throw new Error('upload ' + up.status);
+    if (!(await dbPutRaw(restore))) throw new Error('写入本机数据失败');
+    saveTombstones(ltomb);
+    u.done = u.done || {}; done.forEach(it => { u.done[it.id] = 1; }); saveUndo(store);
+    addSyncLog({ undo: true, device: deviceName(), n: done.length, names: done.map(x => x.name).slice(0, 8) });
+    refreshAllLists();
+    showToast(`✅ 已撤回 ${done.length} 位。现在去另一台设备点同步，再回来这里同步一次` + (skipped.length ? `（${skipped.join('、')} 云端又被改过，没撤回）` : ''), false);
+    const box = document.getElementById('syncCard'); if (box) box.remove();
+    const m = document.getElementById('recoverModal'); if (m && !m.classList.contains('hidden')) openRecover();
+  } catch (err) { console.error(err); showToast('撤回失败：' + (err && err.message ? err.message : err) + '（本机数据未改）', true); }
+  finally { syncRunning = false; }
 }
 
 function dbReplaceAll(list) {
@@ -1480,7 +1590,7 @@ async function syncToCloud(showAlert = false) {
     else if ((settingsOut.updatedAt || 0) > csUp) settingsCloudChanged = true;
 
     if (!fileId || m.cloudChanged || settingsCloudChanged) {
-      const fileContent = JSON.stringify({ version: 'v14.24', updatedAt: new Date().toISOString(), clients: m.merged, deleted: m.del, settings: settingsOut });
+      const fileContent = JSON.stringify({ version: 'v14.25', updatedAt: new Date().toISOString(), clients: m.merged, deleted: m.del, settings: settingsOut });
       let up;
       if (fileId) {
         up = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`, {
@@ -1499,8 +1609,10 @@ async function syncToCloud(showAlert = false) {
 
     markSynced();
     if (m.localChanged || settingsApplied) refreshAllLists();   // v14.15：设置变了也要刷新（首页目标卡片）
-    if (m.toLocal || m.toCloud || m.removedLocal) addSyncLog({ toLocal: m.toLocal, toCloud: m.toCloud, removed: m.removedLocal, merges: m.merges, conflicts: m.conflicts });
-    if (showAlert || m.localChanged) {
+    let logT = 0; const shown = m.details.filter(d => d.dir !== 'newToCloud' || true);
+    if (m.toLocal || m.toCloud || m.removedLocal) { logT = addSyncLog({ toLocal: m.toLocal, toCloud: m.toCloud, removed: m.removedLocal, merges: m.merges, conflicts: m.conflicts, device: deviceName(), items: shown.slice(0, 60).map(d => ({ id: d.id, name: d.name, dir: d.dir, winBy: d.winBy, loseBy: d.loseBy })) }); saveUndoEntry(logT, m.details); }
+    if (m.details.some(d => d.dir !== 'newToCloud') || m.details.length) showSyncCard(logT, m.details);
+    if ((showAlert || m.localChanged) && !m.details.length) {
       showToast(`☁️ 同步完成：从云端更新 ${m.toLocal} 位客户，上传 ${m.toCloud} 位客户` + (m.removedLocal ? `，移除 ${m.removedLocal} 位已删除客户` : ''));
     }
     if (m.conflicts.length) showToast(`⚠️ ${m.conflicts.length} 位客户在两台设备上都改过玻璃尺寸，已用较新的一份，较旧的那份已存快照（可用 recover-sizes.html 找回）：${m.conflicts.slice(0, 4).map(x => x.name + '（' + x.panels + '块）').join('、')}${m.conflicts.length > 4 ? ' 等' : ''}`, true);
@@ -2624,11 +2736,12 @@ async function openRecover() {
   let log = []; try { log = JSON.parse(localStorage.getItem(SLOG_KEY) || '[]'); } catch (e) {}
   const tf = (t) => { const d = new Date(t), p = (n) => String(n).padStart(2, '0'); return `${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`; };
   const rows = recoverItems.map((it, i) => `<div class="bg-slate-900 border border-slate-700 rounded-xl p-3 space-y-1"><div class="font-bold text-white text-sm">${escapeHtml(it.sc.name || '')}${it.clientMissing ? ' <span class="text-[11px] text-amber-300">（这个客户现在也不在了）</span>' : ''}</div><div class="text-xs text-slate-300 font-mono">${it.job.invoice ? '发票 ' + escapeHtml(it.job.invoice.invNumber || '') + (it.job.invoice.grandTotal ? ' · 含GST ' + salesMoney(it.job.invoice.grandTotal) : '') : ''}${it.job.invoice && it.job.quote && it.job.quote.number ? ' · ' : ''}${it.job.quote && it.job.quote.number ? '报价 ' + escapeHtml(it.job.quote.number) : ''}</div><div class="text-[11px] text-slate-500">快照时间 ${tf(it.t)}</div><button onclick="recoverRestore(${i})" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold">恢复这个工作</button></div>`).join('');
-  const logHtml = log.slice().reverse().map(e => e.error ? `<div class="text-xs text-rose-300">${tf(e.t)} · 同步失败：${escapeHtml(e.error)}</div>` : `<div class="text-xs text-slate-300">${tf(e.t)} · 从云端更新 ${e.toLocal || 0} 位，上传 ${e.toCloud || 0} 位${e.removed ? '，移除 ' + e.removed + ' 位' : ''}${(e.merges || []).length ? '<br><span class="text-amber-300">两边都改过、已合并：' + e.merges.map(x => escapeHtml(x.name) + (x.added ? '（补回 ' + x.added + ' 个工作）' : '')).join('、') + '</span>' : ''}</div>`).join('');
-  document.getElementById('recoverBody').innerHTML = `<p class="text-xs text-slate-400">软件每次要用云端数据改本机之前，会先留一份被改客户的快照（不含照片，最近 3 次）。下面列出快照里有发票或报价号、但现在这台设备上找不到的工作。</p>
-    ${rows || '<div class="text-xs text-slate-500 bg-slate-900 rounded-xl p-3">没有发现丢失的发票或报价。</div>'}
-    <div class="pt-2 border-t border-slate-700"><div class="text-xs font-bold text-white mb-1">最近的同步记录</div><div class="space-y-1.5">${logHtml || '<div class="text-xs text-slate-500">还没有记录。</div>'}</div></div>`;
+  const logHtml = syncLogHtml();
+  document.getElementById('recoverBody').innerHTML = `<div><div class="text-xs font-bold text-white mb-1">📋 最近的同步记录 · 这台设备：${escapeHtml(deviceName())} <button type="button" onclick="renameDevice()" class="text-[11px] text-sky-300 underline ml-1">改名</button></div><div class="space-y-1.5">${logHtml}</div><p class="text-[11px] text-slate-500 mt-1">撤回 = 把被盖掉的那一版放回本机和云端（保持原来的时间，照片不变）。只能撤回最近 3 次同步；撤回后先去另一台设备同步，再回来同步一次。</p></div>
+    <div class="pt-2 border-t border-slate-700 space-y-2"><p class="text-xs text-slate-400">找回丢失的发票/报价：软件每次要用云端数据改本机之前，会先留一份被改客户的快照（不含照片，最近 3 次）。下面列出快照里有发票或报价号、但现在这台设备上找不到的工作。</p>
+    ${rows || '<div class="text-xs text-slate-500 bg-slate-900 rounded-xl p-3">没有发现丢失的发票或报价。</div>'}</div>`;
 }
+function renameDevice() { const n = prompt('这台设备叫什么？（比如：手机、电脑、店里电脑）', deviceName()); if (n && n.trim()) { try { localStorage.setItem(DEV_KEY, n.trim().slice(0, 12)); } catch (e) {} openRecover(); } }
 async function recoverRestore(i) {
   const it = recoverItems[i]; if (!it) return;
   if (!confirm(`把 [${it.sc.name}] 的这个工作恢复回来？${it.clientMissing ? '\n这个客户现在不在了，会连客户一起恢复（照片不会恢复）。' : ''}`)) return;
