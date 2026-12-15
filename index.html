@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="TintPro">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>TintPro Manager v14.25 Pro - Light & Salt / Bayview Edition</title>
+<title>TintPro Manager v14.26 Pro - Light & Salt / Bayview Edition</title>
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <script src="https://unpkg.com/lucide@1.61.0"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -101,7 +101,7 @@ body.cut-open #cutSheet { display: block; position: fixed; inset: 0; z-index: 99
       </div>
       <div class="min-w-0">
         <h1 class="text-sm md:text-base font-bold text-white flex items-center gap-1.5 md:gap-2 whitespace-nowrap">
-          TintPro<span class="hidden md:inline"> Manager</span> <span class="text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30">v14.25<span class="hidden md:inline"> Pro</span></span>
+          TintPro<span class="hidden md:inline"> Manager</span> <span class="text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30">v14.26<span class="hidden md:inline"> Pro</span></span>
         </h1>
         <p class="hidden md:block text-[11px] text-slate-400">Light and Salt Ltd t/a Bayview Window Tinting</p>
       </div>
@@ -1326,10 +1326,16 @@ function lostPanelCount(win, lose) {   // 较旧的一份里有、较新的一�
   (lose.jobs || []).forEach(j => { const w = wj.get(j.id); if (!w) return; const ids = new Set((w.panels || []).map(p => p.id)); (j.panels || []).forEach(p => { if (!ids.has(p.id)) n++; }); });
   return n;
 }
+function jobTouchedAfter(j, ts) {   // 工作被删除（ts）之后，这个工作又开了发票或收了款
+  const d = new Date(ts).toLocaleDateString('en-CA');
+  return !!(j && ((j.invoice && j.invoice.invNumber && String(j.invoice.invDate || '') >= d) || (j.payments || []).some(p => String(p.date || '') >= d || Number(String(p.id || '').replace(/\D/g, '')) > ts)));
+}
 function mergeClientPair(l, c) {
   const lt = l.updatedAt || 0, ct = c.updatedAt || 0, newer = ct > lt ? 'cloud' : (lt > ct ? 'local' : 'same');
   const base = newer === 'cloud' ? c : l, other = newer === 'cloud' ? l : c, tomb = {};
   [base.deletedJobs, other.deletedJobs].forEach(src => Object.keys(src || {}).forEach(k => { tomb[k] = Math.max(tomb[k] || 0, Number(src[k]) || 0); }));
+  const rescued = [];   // v14.26：一边删了工作、另一边在那之后给它开了发票/收了款：保留工作，并报告冲突
+  [base, other].forEach(side => (side.jobs || []).forEach(j => { if (tomb[j.id] && jobTouchedAfter(j, tomb[j.id])) { rescued.push(j.title || j.id); delete tomb[j.id]; } }));
   const byId = new Map(), order = []; let added = 0, swapped = 0, dropped = 0;
   (base.jobs || []).forEach(j => { if (tomb[j.id]) { dropped++; return; } byId.set(j.id, j); order.push(j.id); });
   (other.jobs || []).forEach(j => {
@@ -1338,13 +1344,13 @@ function mergeClientPair(l, c) {
     if (!b) { byId.set(j.id, j); order.push(j.id); added++; }      // 只在一边有的工作：保留
     else if (jobScore(j) > jobScore(b)) { byId.set(j.id, j); swapped++; }   // 一边有发票/报价号、另一边没有：保留有的
   });
-  const tombDiff = Object.keys(tomb).length !== Object.keys(base.deletedJobs || {}).length;
+  const tombDiff = Object.keys(tomb).length !== Object.keys(base.deletedJobs || {}).length || rescued.length > 0;
   let conflict = null;
   if (newer !== 'same' && lt > mergeLastSync && ct > mergeLastSync) { const n = lostPanelCount(base, other); if (n) conflict = { lose: other, loseSide: newer === 'cloud' ? 'local' : 'cloud', panels: n }; }
-  if (!added && !swapped && !dropped && !tombDiff) return { win: base, from: newer, added, swapped, dropped, conflict };
+  if (!added && !swapped && !dropped && !tombDiff) return { win: base, from: newer, added, swapped, dropped, conflict, rescued };
   const win = Object.assign({}, base, { jobs: order.map(id => byId.get(id)), updatedAt: Math.max(lt, ct) + 1 });
-  if (Object.keys(tomb).length) win.deletedJobs = tomb;
-  return { win, from: 'merged', added, swapped, dropped, conflict };
+  if (Object.keys(tomb).length) win.deletedJobs = tomb; else delete win.deletedJobs;
+  return { win, from: 'merged', added, swapped, dropped, conflict, rescued };
 }
 // 合并本地与云端：同一客户按工作合并；被删除的客户靠"删除记录"同步
 function sameContent(a, b) { const f = (c) => { const o = Object.assign({}, c); delete o.updatedAt; delete o.editedBy; delete o.photos; return JSON.stringify(o); }; return f(a) === f(b); }
@@ -1358,12 +1364,12 @@ function mergeClientSets(localList, localDel, cloudList, cloudDel) {
   const L = new Map(localList.map(c => [String(c.id), c]));
   const C = new Map(cloudList.map(c => [String(c.id), c]));
   const ids = new Set([...L.keys(), ...C.keys()]);
-  const merged = [], localWrites = [], localRemoves = [], localBefore = [], merges = [], conflicts = [], lostCloud = [], details = [];
+  const merged = [], localWrites = [], localRemoves = [], localBefore = [], merges = [], conflicts = [], lostCloud = [], details = [], rescues = [];
   let toLocal = 0, toCloud = 0, removedLocal = 0, removedCloud = 0;
   ids.forEach(id => {
     const l = L.get(id), c = C.get(id);
     let win, from;
-    if (l && c) { const r = mergeClientPair(l, c); win = r.win; from = r.from; if (from === 'merged') merges.push({ name: win.name, added: r.added, swapped: r.swapped, dropped: r.dropped }); if (r.conflict) { conflicts.push({ name: win.name, panels: r.conflict.panels }); if (r.conflict.loseSide === 'cloud') lostCloud.push(r.conflict.lose); } }
+    if (l && c) { const r = mergeClientPair(l, c); win = r.win; from = r.from; if (from === 'merged') merges.push({ name: win.name, added: r.added, swapped: r.swapped, dropped: r.dropped }); if (r.rescued && r.rescued.length) rescues.push({ name: win.name, jobs: r.rescued }); if (r.conflict) { conflicts.push({ name: win.name, panels: r.conflict.panels }); if (r.conflict.loseSide === 'cloud') lostCloud.push(r.conflict.lose); } }
     else if (l) { win = l; from = 'local'; } else { win = c; from = 'cloud'; }
     if (del[id] !== undefined) {
       if ((win.updatedAt || 0) > del[id]) { delete del[id]; }          // 删除之后又被修改过：保留
@@ -1379,7 +1385,7 @@ function mergeClientSets(localList, localDel, cloudList, cloudDel) {
   const cloudDelKeys = Object.keys(cloudDel || {});
   const delKeys = Object.keys(del);
   const tombDiff = delKeys.length !== cloudDelKeys.length || delKeys.some(k => !(k in (cloudDel || {})));
-  return { merged, del, toLocal, toCloud, removedLocal, removedCloud, localWrites, localRemoves, localBefore, merges, conflicts, lostCloud, details,
+  return { merged, del, toLocal, toCloud, removedLocal, removedCloud, localWrites, localRemoves, localBefore, merges, conflicts, lostCloud, details, rescues,
            localChanged: toLocal > 0 || removedLocal > 0,
            cloudChanged: toCloud > 0 || removedCloud > 0 || tombDiff };
 }
@@ -1510,7 +1516,7 @@ async function undoSync(t, ids) {
       cm.set(k, r); restore.push(r); done.push(it);
     });
     if (!done.length) { showToast('云端这些客户之后又被别的设备改过，没有撤回：' + skipped.join('、'), true); return; }
-    const body = JSON.stringify({ version: 'v14.25', updatedAt: new Date().toISOString(), clients: Array.from(cm.values()), deleted: del, settings: cloudSettings });
+    const body = JSON.stringify({ version: 'v14.26', updatedAt: new Date().toISOString(), clients: Array.from(cm.values()), deleted: del, settings: cloudSettings });
     const up = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fid.id}?uploadType=media`, { method: 'PATCH', headers: { ...auth, 'Content-Type': 'application/json' }, body });
     if (up.status === 401) { handleTokenExpired(); return; } if (!up.ok) throw new Error('upload ' + up.status);
     if (!(await dbPutRaw(restore))) throw new Error('写入本机数据失败');
@@ -1550,7 +1556,7 @@ let syncRunning = false, syncAgain = false;
 async function syncToCloud(showAlert = false) {
   if (!accessToken) { handleGoogleAuth(); return; }
   if (syncRunning) { syncAgain = true; return; }
-  syncRunning = true;
+  syncRunning = true; let syncStage = 'start';
   try {
     const auth = { 'Authorization': `Bearer ${accessToken}` };
     const q = encodeURIComponent("name='bayview-backup.json' and trashed=false");
@@ -1575,6 +1581,7 @@ async function syncToCloud(showAlert = false) {
     }
 
     try { mergeLastSync = Number(localStorage.getItem(LASTSYNC_KEY)) || 0; } catch (e) { mergeLastSync = 0; }
+    syncStage = 'merging';
     const m = mergeClientSets(localClients, localDel, cloudClients, cloudDel);
     if (m.lostCloud.length && !m.localChanged) saveSyncSnapshot(m.lostCloud);   // v14.20：本机的较新，云端较旧的那份会被盖掉，也留一份
     if (m.localChanged) {
@@ -1583,14 +1590,14 @@ async function syncToCloud(showAlert = false) {
       if (!ap.ok) throw new Error('写入本机数据失败');
       if (ap.skipped) syncAgain = true;   // 同步期间你改过的客户，下一轮再合并
     }
-    saveTombstones(m.del);
+    saveTombstones(m.del); syncStage = 'merged';
     let settingsOut = loadSettings(), settingsCloudChanged = false, settingsApplied = false;
     const csUp = (cloudSettings && cloudSettings.updatedAt) || 0;
     if (cloudSettings && csUp > (settingsOut.updatedAt || 0)) { settingsOut = cloudSettings; saveSettings(cloudSettings); refreshTemplateSelect(); settingsApplied = true; }
     else if ((settingsOut.updatedAt || 0) > csUp) settingsCloudChanged = true;
 
     if (!fileId || m.cloudChanged || settingsCloudChanged) {
-      const fileContent = JSON.stringify({ version: 'v14.25', updatedAt: new Date().toISOString(), clients: m.merged, deleted: m.del, settings: settingsOut });
+      const fileContent = JSON.stringify({ version: 'v14.26', updatedAt: new Date().toISOString(), clients: m.merged, deleted: m.del, settings: settingsOut });
       let up;
       if (fileId) {
         up = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`, {
@@ -1616,10 +1623,11 @@ async function syncToCloud(showAlert = false) {
       showToast(`☁️ 同步完成：从云端更新 ${m.toLocal} 位客户，上传 ${m.toCloud} 位客户` + (m.removedLocal ? `，移除 ${m.removedLocal} 位已删除客户` : ''));
     }
     if (m.conflicts.length) showToast(`⚠️ ${m.conflicts.length} 位客户在两台设备上都改过玻璃尺寸，已用较新的一份，较旧的那份已存快照（可用 recover-sizes.html 找回）：${m.conflicts.slice(0, 4).map(x => x.name + '（' + x.panels + '块）').join('、')}${m.conflicts.length > 4 ? ' 等' : ''}`, true);
+    if (m.rescues.length) showToast(`⚠️ ${m.rescues.map(x => x.name + '（' + x.jobs.join('、') + '）').slice(0, 3).join('；')}：这个工作在一台设备上被删了，但另一台在那之后给它开了发票或收了款，已保留这个工作，请核对`, true);
     if (m.merges.length) showToast(`⚠️ ${m.merges.length} 位客户在两台设备上都改过，已自动合并：${m.merges.slice(0, 4).map(x => x.name).join('、')}${m.merges.length > 4 ? ' 等' : ''}。请核对一下他们的工作和发票`, true);
   } catch (err) {
     console.error(err); addSyncLog({ error: String(err && err.message ? err.message : err) });
-    showToast('云同步失败：' + (err && err.message ? err.message : err) + '（本机数据未受影响）', true);
+    showToast(syncStage === 'merged' ? '云同步没有完成：云端的改动已经合并到本机，但这次没能上传（' + (err && err.message ? err.message : err) + '）。请检查网络后再同步一次' : '云同步失败：' + (err && err.message ? err.message : err) + '（本机数据未受影响）', true);
   } finally {
     syncRunning = false; lastSyncAt = Date.now();
     if (syncAgain) { syncAgain = false; syncToCloud(false); }
@@ -2107,7 +2115,7 @@ async function openPaymentFromModal(jobId) {
 }
 async function openPaymentModal(clientId, jobId) {
   payCtx = { clientId: String(clientId), jobId };
-  document.getElementById('payDate').value = todayISO();
+  document.getElementById('payDate').value = todayISO(); { const pm = document.getElementById('payMethod'); if (pm) pm.value = 'Bank transfer'; }   // v14.26：每次打开都默认转账，避免沿用上次的现金
   await renderPaymentModal();
   document.getElementById('paymentModal').classList.remove('hidden');
 }
@@ -2151,9 +2159,9 @@ async function quickPayFull(cid, jid) {
   const all = await dbGetAllClients(), client = all.find(c => String(c.id) === String(cid)), job = client && (client.jobs || []).find(j => j.id === jid);
   const p = job && payInfo(job);
   if (!p || p.out <= 0.005) { showToast('这张发票已经付清了'); return; }
-  if (!confirm(`给 [${client.name}] 记录全额收款？\n发票 ${job.invoice.invNumber} · 金额 $${p.out.toFixed(2)} · 日期 ${todayISO()}`)) return;
+  if (!confirm(`给 [${client.name}] 记录全额收款？\n发票 ${job.invoice.invNumber} · 金额 $${p.out.toFixed(2)} · 日期 ${todayISO()}\n方式：Bank transfer（如果是现金，请取消，用“付款”按钮选 Cash）`)) return;
   job.payments = job.payments || [];
-  job.payments.push({ id: 'pay_' + Date.now(), date: todayISO(), amount: p.out, method: (document.getElementById('payMethod') || {}).value || 'Bank transfer' });
+  job.payments.push({ id: 'pay_' + Date.now(), date: todayISO(), amount: p.out, method: 'Bank transfer' });
   if (await persistPaymentChange(client, job)) showToast(`✅ 已记录全额收款 $${p.out.toFixed(2)}`);
 }
 // ---- v14.2：存储用量 + 照片清理 ----
@@ -2653,8 +2661,9 @@ function expRangeChanged() {
   renderExportPreview();
 }
 async function exportCollect(range) {   // 付款全是 Cash → cash；其余（转账、还没付款）→ bank
-  const clients = (await dbGetAllClients()).filter(c => !c.deletedAt), bank = [], cash = [], mixed = [];
+  const clients = (await dbGetAllClients()).filter(c => !c.deletedAt), bank = [], cash = [], mixed = [], noInv = [];
   clients.forEach(c => (c.jobs || []).forEach(j => {
+    { const ci = jobCashInfo(j); if (ci && ci.date >= range.start && ci.date <= range.end) noInv.push({ date: ci.date, num: 'No tax invoice', name: c.name || '', ex: ci.amount, gst: 0, total: ci.amount, payDate: ci.date }); }   // v14.26：没开发票的 cash job，单独一个文件
     const inv = j.invoice; if (!inv || !inv.invNumber || !inv.invDate) return;
     if (inv.invDate < range.start || inv.invDate > range.end) return;
     const p = payInfo(j), total = r2(inv.grandTotal || 0), ex = inv.subtotal != null ? r2(inv.subtotal) : r2(total / 1.15);
@@ -2664,7 +2673,7 @@ async function exportCollect(range) {   // 付款全是 Cash → cash；其余�
     if (hasCash && !hasOther) cash.push(row); else { bank.push(row); if (hasCash && hasOther) mixed.push(row.num); }
   }));
   const cmp = (a, b) => a.date.localeCompare(b.date) || a.num.localeCompare(b.num);
-  return { bank: bank.sort(cmp), cash: cash.sort(cmp), mixed };
+  return { bank: bank.sort(cmp), cash: cash.sort(cmp), mixed, noInv: noInv.sort(cmp) };
 }
 function exportRowsOf(list) {   // 表头 + 每张发票一行 + 合计行
   const sum = (k) => r2(list.reduce((a, r) => a + r[k], 0));
@@ -2699,7 +2708,7 @@ async function renderExportPreview() {
   const range = exportCurrentRange();
   if (!range.start || !range.end || range.start > range.end) { box.textContent = '请选好起止日期'; return; }
   const d = await exportCollect(range), tot = (l) => salesMoney(r2(l.reduce((a, r) => a + r.total, 0)));
-  box.innerHTML = `${formatDateNZ(range.start)} – ${formatDateNZ(range.end)}<br>Bank transfer：${d.bank.length} 张 · 含 GST ${tot(d.bank)}<br>Cash：${d.cash.length} 张 · 含 GST ${tot(d.cash)}` + (d.mixed.length ? `<br><span class="text-amber-300">⚠️ ${escapeHtml(d.mixed.join('、'))} 同时有现金和转账付款，已放进 Bank transfer 文件，请检查</span>` : '');
+  box.innerHTML = `${formatDateNZ(range.start)} – ${formatDateNZ(range.end)}<br>Bank transfer：${d.bank.length} 张 · 含 GST ${tot(d.bank)}<br>Cash：${d.cash.length} 张 · 含 GST ${tot(d.cash)}` + (d.noInv.length ? `<br>无发票的现金收入：${d.noInv.length} 笔 · ${tot(d.noInv)}（不含 GST，单独一个文件，不计入上面的发票总额）` : '') + (d.mixed.length ? `<br><span class="text-amber-300">⚠️ ${escapeHtml(d.mixed.join('、'))} 同时有现金和转账付款，已放进 Bank transfer 文件，请检查</span>` : '');
 }
 async function exportForAccountant(fmt) {
   const range = exportCurrentRange();
@@ -2709,11 +2718,11 @@ async function exportForAccountant(fmt) {
   let XLSX = null;
   if (fmt === 'xlsx') { try { XLSX = await loadXlsxLib(); } catch (e) { showToast('Excel 组件没加载成功，改为下载 CSV', true); fmt = 'csv'; } }
   const tag = `${range.start}_to_${range.end}`;
-  [['Bank-transfer', d.bank, 'Bank transfer'], ['Cash', d.cash, 'Cash']].forEach(([label, list, sheet], i) => setTimeout(() => {
+  [['Bank-transfer', d.bank, 'Bank transfer'], ['Cash', d.cash, 'Cash'], ...(d.noInv.length ? [['Cash-NO-tax-invoice', d.noInv, 'Cash no invoice']] : [])].forEach(([label, list, sheet], i) => setTimeout(() => {
     const rows = exportRowsOf(list), name = `Bayview-Invoices_${label}_${tag}.${fmt}`;
     downloadBlob(fmt === 'xlsx' ? new Blob([exportXlsxArray(XLSX, rows, sheet)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }) : new Blob([exportCsvText(rows)], { type: 'text/csv;charset=utf-8' }), name);
   }, i * 700));
-  showToast(`已生成 2 个文件：Bank transfer ${d.bank.length} 张，Cash ${d.cash.length} 张`);
+  showToast(`已生成 ${d.noInv.length ? 3 : 2} 个文件：Bank transfer ${d.bank.length} 张，Cash ${d.cash.length} 张` + (d.noInv.length ? `，无发票的现金收入 ${d.noInv.length} 笔（单独一个文件，不含 GST，请和银行/现金记录核对，别重复计算）` : ''));
 }
 // ---- v14.9：找回丢失的发票/报价（来自同步前快照）+ 同步记录 ----
 let recoverItems = [];
@@ -3116,7 +3125,8 @@ function scheduleOptSave() {
 function optCollectPanels() {
   return [...document.querySelectorAll('#optimizerPanelsTbody tr.prow')].map((tr, i) => {
     const [a, b, c, d] = tr.querySelectorAll('input');
-    const o = { id: 'pn_' + Date.now() + '_' + i, label: a.value.trim(), w: Number(b.value) || 0, h: Number(c.value) || 0, qty: Number(d.value) || 1 };
+    if (!tr.dataset.pid) tr.dataset.pid = newPanelId();   // v14.26：玻璃 id 保持不变，只有新加的行才生成新 id
+    const o = { id: tr.dataset.pid, label: a.value.trim(), w: Number(b.value) || 0, h: Number(c.value) || 0, qty: Number(d.value) || 1 };
     if (optZones && tr.dataset.zone) { o.zone = tr.dataset.zone; const cb = tr.querySelector('input.pstrip'); if (cb && cb.checked) o.strip = true; }
     if (tr.dataset.edge) o.edge = tr.dataset.edge;
     return o;
@@ -3727,6 +3737,10 @@ async function saveOptQuote(silent) {
   const c = (await dbGetAllClients()).find(x => String(x.id) === String(optLinked.clientId));
   const j = c && (c.jobs || []).find(x => x.id === optLinked.jobId);
   if (!j) { showToast('找不到该工作', true); return false; }
+  let layoutWarn = '';
+  { const reqQty = panels.reduce((a, p) => a + (Number(p.qty) || 1), 0), placedN = (d.placed || []).length, mm = ((document.getElementById('optWarn') || {}).textContent || '').match(/⚠️ 超过卷宽、无法排入：[^⚠]*/);
+    layoutWarn = [reqQty > placedN ? `玻璃共 ${reqQty} 块，排版只排入 ${placedN} 块` : '', mm ? mm[0].trim() : ''].filter(Boolean).join('；');
+    if (layoutWarn && !confirm(`⚠️ 排版不完整：${layoutWarn}\n\n报价金额可能没有包含这些玻璃（比如要分片、换宽卷或外订）。\n仍要保存这份报价吗？（警告会记在报价里）`)) return false; }
   const prev = j.quote || {};
   let num = String(document.getElementById('oqNumber').value || '').trim(); if (!num) num = prev.number;   // 留空：保持原来的
   if (num && num !== prev.number) {
@@ -3735,7 +3749,7 @@ async function saveOptQuote(silent) {
   }
   j.quoteDate = document.getElementById('oqDate').value || j.quoteDate || (prev.date) || todayISO();
   j.panels = panels; if (optZones) j.zones = JSON.parse(JSON.stringify(optZones));
-  j.quote = Object.assign({}, prev, JSON.parse(JSON.stringify(optQuote)), { number: num, date: j.quoteDate, snapshot: { glassArea: r2(d.glassArea * 1e4) / 1e4, filmArea: r2(d.filmArea * 1e4) / 1e4, length: Math.round(d.L), rollW: d.rollW }, sig: panelsSig(panels, optZones), subtotal: calc.subtotal, gst: calc.gst, total: calc.total, updatedAt: Date.now() });
+  j.quote = Object.assign({}, prev, JSON.parse(JSON.stringify(optQuote)), { number: num, layoutWarn, date: j.quoteDate, snapshot: { glassArea: r2(d.glassArea * 1e4) / 1e4, filmArea: r2(d.filmArea * 1e4) / 1e4, length: Math.round(d.L), rollW: d.rollW }, sig: panelsSig(panels, optZones), subtotal: calc.subtotal, gst: calc.gst, total: calc.total, updatedAt: Date.now() });
   j.price = calc.subtotal; c.updatedAt = Date.now();
   if (!(await dbSaveClient(c))) { showToast('保存失败，请先 Export 备份', true); return false; }
   refreshAllLists(); if (!silent) showToast(`✅ 报价已保存：含税 ${money2(calc.total)}`); document.getElementById('oqState').textContent = j.quote.number ? `已保存 · ${j.quote.number}` : '已保存';
@@ -4220,7 +4234,17 @@ async function openClientModal(id = null) {
   }
 }
 
-function closeClientModal() {
+async function closeClientModal() {   // v14.26：关闭前先把没存的修改存掉（以前最多会丢掉最后 2 秒的改动）
+  if (photoPending > 0) { showToast('照片还在处理，请稍等再关闭', true); return; }
+  for (let g = 0; autoSaving && g < 150; g++) await new Promise(r => setTimeout(r, 30));   // 后台自动保存正在进行：等它存完
+  if (clientModalDirty) {
+    const nm = (document.getElementById('custName').value || '').trim();
+    if (!nm) { if (!confirm('客户名还没填，这次的修改不会保存。确定关闭吗？')) return; }
+    else { await autoSaveClientModal(); if (clientModalDirty && !confirm('这次的修改没能保存成功。确定仍要关闭吗？')) return; }
+  }
+  closeClientModalNow();
+}
+function closeClientModalNow() {
   const was = clientModalAutoSaved; clientModalAutoSaved = false;
   clientModalDirty = false;
   document.getElementById('clientModal').classList.add('hidden');
@@ -4289,7 +4313,7 @@ function addNewJobToCurrentClient() {
     zones: [{ id: zid, name: 'Area A', active: true }],
     panels: [{ id: newPanelId(), label: '', w: '', h: '', qty: 1, zone: zid }]
   });
-  renderClientJobsList();
+  clientModalDirty = true; renderClientJobsList();
 }
 
 function removeClientJob(jobId) {
@@ -4318,13 +4342,17 @@ async function openInvoiceForJob(jobId, viewOnly) {
 function jumpToInvoiceForJob(jobId) { return openInvoiceForJob(jobId, false); }
 function viewInvoiceForJob(jobId) { return openInvoiceForJob(jobId, true); }
 
+let photoPending = 0;
 function handlePhotoUpload(e) {
-  const files = e.target.files;
-  if (!files) return;
+  const files = Array.from(e.target.files || []); e.target.value = '';   // v14.26：清掉选择，同一张照片删掉后可以再选
+  if (!files.length) return;
   for (let file of files) {
+    photoPending++;
     const reader = new FileReader();
+    reader.onerror = () => { photoPending--; showToast('照片读取失败：' + (file.name || ''), true); };
     reader.onload = function(evt) {
       const img = new Image();
+      img.onerror = () => { photoPending--; showToast('这张照片打不开（格式不支持？）：' + (file.name || ''), true); };
       img.onload = function() {
         const canvas = document.createElement('canvas');
         const MAX = 900;
@@ -4334,7 +4362,7 @@ function handlePhotoUpload(e) {
         canvas.width = w; canvas.height = h;
         canvas.getContext('2d').drawImage(img, 0, 0, w, h);
         currentPhotos.push(canvas.toDataURL('image/jpeg', 0.8));
-        renderPhotoPreviews();
+        photoPending--; clientModalDirty = true; renderPhotoPreviews(); autoSaveClientModal();
       };
       img.src = evt.target.result;
     };
@@ -4357,7 +4385,7 @@ function renderPhotoPreviews() {
     img.src = b64; img.className = 'absolute inset-0 w-full h-full object-cover';
     wrap.appendChild(img);
     const delBtn = createSafeElement('button', 'absolute top-0.5 right-0.5 bg-rose-600/80 text-white w-5 h-5 rounded-full text-xs flex items-center justify-center', '×');
-    delBtn.onclick = (e) => { e.stopPropagation(); currentPhotos.splice(idx, 1); renderPhotoPreviews(); };
+    delBtn.onclick = (e) => { e.stopPropagation(); currentPhotos.splice(idx, 1); clientModalDirty = true; renderPhotoPreviews(); autoSaveClientModal(); };
     wrap.appendChild(delBtn);
     container.appendChild(wrap);
   });
@@ -4420,8 +4448,8 @@ async function saveClientModal() {
       return;
     }
     
-    clientModalAutoSaved = false;
-    closeClientModal();
+    clientModalAutoSaved = false; clientModalDirty = false;
+    closeClientModalNow();
     renderJobsList();
     renderCalendar();
     populateInvoiceClientSelect();
@@ -4445,10 +4473,10 @@ async function deleteClient(id) {
   if (accessToken) syncToCloud(false);
 }
 
-function addOptimizerPanelRow(label = '', w = '', h = '', qty = 1, zoneId, strip, edge) {
+function addOptimizerPanelRow(label = '', w = '', h = '', qty = 1, zoneId, strip, edge, pid) {
   const tbody = document.getElementById('optimizerPanelsTbody');
   if (!tbody) return;
-  const tr = document.createElement('tr'); tr.className = 'prow'; if (edge) tr.dataset.edge = edge;
+  const tr = document.createElement('tr'); tr.className = 'prow'; if (edge) tr.dataset.edge = edge; if (pid) tr.dataset.pid = pid;
   tr.innerHTML = `
     <td class="p-1"><input type="text" placeholder="${zoneId ? '备注（可选）' : '位置'}" value="${escapeHtml(label)}" class="w-full bg-slate-900 border border-slate-700 rounded p-1 text-xs text-white"></td>
     <td class="p-1"><input type="number" min="1" placeholder="宽 mm" value="${w}" class="w-full bg-slate-900 border border-slate-700 rounded p-1 text-xs text-white font-mono"></td>
@@ -4484,10 +4512,10 @@ function optLoadTable(panels, zones) {
   tbody.innerHTML = ''; optZones = zones && zones.length ? zones : null;
   if (optZones) {
     optZones.forEach(addOptZoneHead);
-    (panels || []).forEach(p => addOptimizerPanelRow(p.label || '', p.w || '', p.h || '', p.qty || 1, panelZoneId(p, optZones), p.strip, p.edge));
+    (panels || []).forEach(p => addOptimizerPanelRow(p.label || '', p.w || '', p.h || '', p.qty || 1, panelZoneId(p, optZones), p.strip, p.edge, p.id));
     optZones.forEach(z => { if (!tbody.querySelector(`tr.prow[data-zone="${z.id}"]`)) addOptimizerPanelRow('', '', '', 1, z.id); });
   } else {
-    (panels || []).forEach(p => addOptimizerPanelRow(p.label || '', p.w || '', p.h || '', p.qty || 1, undefined, undefined, p.edge));
+    (panels || []).forEach(p => addOptimizerPanelRow(p.label || '', p.w || '', p.h || '', p.qty || 1, undefined, undefined, p.edge, p.id));
     if (!(panels || []).length) addOptimizerPanelRow('', '', '', 1);
   }
   optSyncButtons(); optUpdateZoneInfos();
@@ -5022,6 +5050,7 @@ function showInvoiceEditor() {
 
 async function openNewInvoiceBuilder() {
   invDocHold = false;
+  activeInvoiceJobId = null; { const cs = document.getElementById('invClientSelect'); if (cs) cs.value = ''; }   // v14.26：新发票不再绑着上一张发票的工作
   setInvoiceEditorVisible(true);
   const pv = document.getElementById('printableInvoice');
   if (pv) pv.classList.add('hidden');
@@ -5124,12 +5153,12 @@ function recalcInvoiceTotals() {
     const mode = modeEl.value;
     let amt = 0;
     if (mode === 'fixed') {
-      amt = parseFloat(row.querySelector('.item-price').value) || 0;
+      amt = r2(parseFloat(row.querySelector('.item-price').value) || 0);
     } else {
       const area = parseFloat(row.querySelector('.item-area').value) || 0;
       const rate = parseFloat(row.querySelector('.item-rate').value) || 0;
       const qty = parseFloat(row.querySelector('.item-qty').value) || 1;
-      amt = area * rate * qty;
+      amt = r2(area * rate * qty);
     }
     const amtSpan = row.querySelector('.row-amount');
     if (amtSpan) amtSpan.textContent = amt < 0 ? `-$${Math.abs(amt).toFixed(2)}` : `$${amt.toFixed(2)}`;
@@ -5175,14 +5204,16 @@ async function saveInvoiceToSystem(opts = {}) {
     let subtotal = 0;
     document.querySelectorAll('#invoiceItemsContainer > div').forEach(r => {
       const mode = r.querySelector('.item-mode').value;
-      if (mode === 'fixed') { subtotal += parseFloat(r.querySelector('.item-price').value) || 0; }
+      if (mode === 'fixed') { subtotal += r2(parseFloat(r.querySelector('.item-price').value) || 0); }
       else {
         const a = parseFloat(r.querySelector('.item-area').value) || 0;
         const rt = parseFloat(r.querySelector('.item-rate').value) || 0;
         const q = parseFloat(r.querySelector('.item-qty').value) || 1;
-        subtotal += a * rt * q;
+        subtotal += r2(a * rt * q);
       }
     });
+    subtotal = r2(subtotal);
+    { const quiet = !!(opts.auto || opts.onlyIfChanged), bad = !invNumber ? '请填写发票号' : !rawDate ? '请填写发票日期' : !(subtotal > 0) ? '发票金额必须大于 0' : ''; if (bad) { if (!quiet) alert(bad); return false; } }
 
     // 完整保存每一行发票项目，方便以后重新打开/重印
     const items = [];
@@ -5203,7 +5234,14 @@ async function saveInvoiceToSystem(opts = {}) {
         client.jobs = [{ id: 'job_' + Date.now(), title: 'Window Tinting', date: rawDate, price: subtotal, status: 'Completed 已完工' }];
       }
       // 写入正确的工作：优先用当前打开的那条，找不到才用第一条
-      const targetJob = client.jobs.find(j => j.id === activeInvoiceJobId) || client.jobs[0];
+      let targetJob = client.jobs.find(j => j.id === activeInvoiceJobId);
+      if (!targetJob) {   // v14.26：没有指定工作时，只在“只有一个还没开发票的工作”时才自动选，不再默认写进第一个工作
+        const open = client.jobs.filter(j => !(j.invoice && j.invoice.invNumber));
+        if (open.length === 1) targetJob = open[0];
+        else if (open.length === 0) { targetJob = { id: 'job_' + Date.now(), title: 'Window Tinting', date: rawDate, price: subtotal, status: 'Completed 已完工' }; client.jobs.push(targetJob); }
+        else { if (!(opts.auto || opts.onlyIfChanged)) alert('这个客户有好几个还没开发票的工作。请从客户档案里那个工作的“开发票”进入，发票才会记到正确的工作上。'); return false; }
+      }
+      if (targetJob.invoice && targetJob.invoice.invNumber && targetJob.invoice.invNumber !== invNumber && !confirm(`这个工作已经有发票 ${targetJob.invoice.invNumber}（含 GST $${Number(targetJob.invoice.grandTotal || 0).toFixed(2)}）。\n保存会用 ${invNumber} 替换它，旧发票会消失。\n确定替换吗？`)) return false;
       const newInvoice = {
         invNumber,
         invDate: rawDate,
@@ -5213,7 +5251,7 @@ async function saveInvoiceToSystem(opts = {}) {
         items,
         jobAddress: (document.getElementById('invJobAddress').value || '').trim(),
         subtotal,
-        grandTotal: r2(r2(subtotal) + gstOf(subtotal))
+        grandTotal: r2(subtotal + gstOf(subtotal))
       };
       // 已保存且没有任何改动：不重复保存
       if (opts.onlyIfChanged && targetJob.invoice && invoiceSignature(targetJob.invoice) === invoiceSignature(newInvoice)) return true;
@@ -5297,7 +5335,7 @@ async function renderPrintableInvoice(opts = {}) {
     let amt = 0;
     const ptr = document.createElement('tr');
     if (mode === 'fixed') {
-      amt = parseFloat(row.querySelector('.item-price').value) || 0;
+      amt = r2(parseFloat(row.querySelector('.item-price').value) || 0);
       if (hasAreaMode) {
         ptr.innerHTML = `<td class="p-2.5 font-medium text-slate-800 whitespace-pre-line">${desc}</td><td class="p-2.5 text-center font-mono">-</td><td class="p-2.5 text-right font-mono">-</td><td class="p-2.5 text-right font-mono font-bold">${amt < 0 ? '-$' + Math.abs(amt).toFixed(2) : '$' + amt.toFixed(2)}</td>`;
       } else {
@@ -5307,7 +5345,7 @@ async function renderPrintableInvoice(opts = {}) {
       const area = parseFloat(row.querySelector('.item-area').value) || 0;
       const rate = parseFloat(row.querySelector('.item-rate').value) || 0;
       const qty = parseFloat(row.querySelector('.item-qty').value) || 1;
-      amt = area * rate * qty;
+      amt = r2(area * rate * qty);
       ptr.innerHTML = `<td class="p-2.5 font-medium text-slate-800 whitespace-pre-line">${desc}</td><td class="p-2.5 text-center font-mono">${qty}</td><td class="p-2.5 text-right font-mono">${area}m² @ $${rate}/m²</td><td class="p-2.5 text-right font-mono font-bold">${amt < 0 ? '-$' + Math.abs(amt).toFixed(2) : '$' + amt.toFixed(2)}</td>`;
     }
     subtotal += amt;
@@ -5328,51 +5366,72 @@ async function renderPrintableInvoice(opts = {}) {
   printable.scrollIntoView({ behavior: 'smooth' });
 }
 
-async function exportDataJSON() {
+async function exportDataJSON() {   // v14.26：备份 = 客户 + 删除记录 + 设置 + 格式版本（用 Blob 下载，照片多也不容易失败）
   const clients = await dbGetAllClients();
   try { localStorage.setItem('tintpro_last_export', String(Date.now())); } catch(e) {}
-  const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(clients, null, 2));
-  const dl = document.createElement('a');
-  dl.setAttribute("href", dataStr);
-  dl.setAttribute("download", `TintPro_Manager_Backup_${todayISO()}.json`);
-  document.body.appendChild(dl); dl.click(); dl.remove();
+  const pkg = { format: 'tintpro-backup', formatVersion: 2, appVersion: 'v14.26', exportedAt: new Date().toISOString(), clients, deleted: loadTombstones(), settings: loadSettings() };
+  downloadBlob(new Blob([JSON.stringify(pkg, null, 2)], { type: 'application/json' }), `TintPro_Manager_Backup_${todayISO()}.json`);
 }
 
+function normalizeImportClients(list) {   // 先在内存里完整检查，全部通过才会动数据库
+  if (!Array.isArray(list)) return { error: '备份文件里找不到客户列表' };
+  const out = [], seen = new Set();
+  for (let i = 0; i < list.length; i++) {
+    const c = list[i];
+    if (!c || typeof c !== 'object' || Array.isArray(c)) return { error: `第 ${i + 1} 条不是客户记录` };
+    let item; try { item = JSON.parse(JSON.stringify(c)); } catch (e) { return { error: `第 ${i + 1} 条客户记录读不出来` }; }
+    if (item.id === undefined || item.id === null || item.id === '') item.id = Date.now() + i;
+    if (typeof item.id !== 'string' && typeof item.id !== 'number') return { error: `第 ${i + 1} 条客户的编号格式不对` };
+    if (seen.has(String(item.id))) return { error: `客户编号重复：${item.id}` };
+    if (item.jobs !== undefined && !Array.isArray(item.jobs)) return { error: `第 ${i + 1} 条客户（${item.name || ''}）的工作记录格式不对` };
+    if (item.photos !== undefined && !Array.isArray(item.photos)) return { error: `第 ${i + 1} 条客户（${item.name || ''}）的照片格式不对` };
+    seen.add(String(item.id)); out.push(item);
+  }
+  return { clients: out };
+}
 async function importDataJSON(e) {
   const file = e.target.files[0];
   if (!file) return;
   const reader = new FileReader();
   reader.onload = async (evt) => {
     try {
-      const imported = JSON.parse(evt.target.result);
-      let clientList = Array.isArray(imported) ? imported : (imported.clients || []);
+      let imported; try { imported = JSON.parse(evt.target.result); } catch (err) { alert('导入失败：这不是有效的备份文件。本机数据没有变化。'); return; }
+      const isPkg = imported && !Array.isArray(imported) && typeof imported === 'object';
+      const chk = normalizeImportClients(Array.isArray(imported) ? imported : (isPkg ? imported.clients : null));
+      if (chk.error) { alert('导入失败：' + chk.error + '。本机数据没有变化。'); return; }
+      const clientList = chk.clients, impSettings = isPkg && imported.settings && typeof imported.settings === 'object' && !Array.isArray(imported.settings) ? imported.settings : null;
+      const impDel = isPkg && imported.deleted && typeof imported.deleted === 'object' && !Array.isArray(imported.deleted) ? imported.deleted : {};
       const mode = await askImportMode(clientList.length);
+      if (!mode || (mode !== 'merge' && mode !== 'replace')) return;
+      const existing = await dbGetAllClients();
+      saveSyncSnapshot(existing);   // 导入前先留一份本机快照（不含照片）
+      let settingsNote = '';
+      const applySettings = () => { saveSettings(Object.assign({}, impSettings, { updatedAt: Date.now() })); refreshTemplateSelect(); settingsNote = '，设置已恢复'; };
       if (mode === 'merge') {
-        const local = await dbGetAllClients();
-        const m = mergeClientSets(local, loadTombstones(), clientList, {});
-        if (!(await dbReplaceAll(m.merged))) throw new Error('write failed');
+        const m = mergeClientSets(existing, loadTombstones(), clientList, impDel);
+        if (!(await dbReplaceAll(m.merged))) { alert('导入失败：写入本机数据没有成功。本机数据没有变化。'); return; }
         saveTombstones(m.del);
-        refreshAllLists(); showToast(`✅ 已合并导入：新增/更新 ${m.toLocal} 位客户`); if (accessToken) syncToCloud(false);
-      } else if (mode === 'replace') {
-        const existing = await dbGetAllClients();
+        if (impSettings && JSON.stringify(impSettings) !== JSON.stringify(loadSettings()) && confirm('这个备份里带有设置（价格、膜、公司信息、模板等），和本机的设置不一样。\n要用备份里的设置覆盖本机设置吗？\n（点“取消”就保留本机设置）')) applySettings();
+        refreshAllLists(); showToast(`✅ 已合并导入：新增/更新 ${m.toLocal} 位客户${settingsNote}`); if (accessToken) syncToCloud(false);
+      } else {
         const keepIds = new Set(clientList.map(c => String(c.id)));
-        existing.forEach(c => { if (!keepIds.has(String(c.id))) addTombstone(c.id); });
-        const tombs = loadTombstones(); keepIds.forEach(k => { delete tombs[k]; }); saveTombstones(tombs);
-        const tx = db.transaction('clients', 'readwrite');
-        const store = tx.objectStore('clients');
-        store.clear();
-        clientList.forEach((c, idx) => {
-          let item = JSON.parse(JSON.stringify(c));
-          if (!item.id) item.id = Date.now() + idx;
-          item.updatedAt = Date.now();
-          store.put(item);
+        const ok = await new Promise((resolve) => {
+          let tx; try {
+            tx = db.transaction('clients', 'readwrite'); const store = tx.objectStore('clients');
+            store.clear(); const now = Date.now(); clientList.forEach(item => { item.updatedAt = now; store.put(item); });
+            tx.oncomplete = () => resolve(true); tx.onerror = () => resolve(false); tx.onabort = () => resolve(false);
+          } catch (err) { try { tx && tx.abort(); } catch (e2) {} resolve(false); }
         });
-        await new Promise(resolve => tx.oncomplete = resolve);
-        renderJobsList(); renderCalendar(); populateInvoiceClientSelect(); showToast('✅ 导入成功'); if (accessToken) syncToCloud(false);
+        if (!ok) { alert('导入失败：写入没有成功，已经撤销，本机数据没有变化。'); return; }
+        existing.forEach(c => { if (!keepIds.has(String(c.id))) addTombstone(c.id); });   // 数据库写成功之后，才写删除记录
+        const tombs = loadTombstones(); keepIds.forEach(k => { delete tombs[k]; }); saveTombstones(tombs);
+        if (impSettings) applySettings();
+        refreshAllLists(); showToast('✅ 导入成功' + settingsNote); if (accessToken) syncToCloud(false);
       }
-    } catch(err) { alert('导入失败。'); }
+    } catch(err) { console.error(err); alert('导入失败：' + (err && err.message ? err.message : '未知错误') + '。本机数据没有变化。'); }
   };
   reader.readAsText(file);
+  e.target.value = '';
 }
 
 // ---- v13.0：客户档案自动保存（填了客户名之后，有修改就在后台保存，不弹窗）----
