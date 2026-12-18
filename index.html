@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="TintPro">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>TintPro Manager v14.27 Pro - Light & Salt / Bayview Edition</title>
+<title>TintPro Manager v14.28 Pro - Light & Salt / Bayview Edition</title>
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <script src="https://unpkg.com/lucide@1.61.0"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -101,7 +101,7 @@ body.cut-open #cutSheet { display: block; position: fixed; inset: 0; z-index: 99
       </div>
       <div class="min-w-0">
         <h1 class="text-sm md:text-base font-bold text-white flex items-center gap-1.5 md:gap-2 whitespace-nowrap">
-          TintPro<span class="hidden md:inline"> Manager</span> <span class="text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30">v14.27<span class="hidden md:inline"> Pro</span></span>
+          TintPro<span class="hidden md:inline"> Manager</span> <span class="text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30 shrink-0">v14.28<span class="hidden md:inline"> Pro</span></span>
         </h1>
         <p class="hidden md:block text-[11px] text-slate-400">Light and Salt Ltd t/a Bayview Window Tinting</p>
       </div>
@@ -124,9 +124,9 @@ body.cut-open #cutSheet { display: block; position: fixed; inset: 0; z-index: 99
       <button onclick="openPriceSettings()" class="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs text-slate-200 transition"><span>⚙️ 设置</span></button>
     </div>
     <!-- 手机：同步 + 菜单 -->
-    <div class="flex md:hidden items-center gap-1.5 shrink-0">
-      <button type="button" onclick="syncToCloud(true)" class="flex items-center gap-1.5 px-3 h-9 rounded-lg bg-slate-700 active:bg-slate-600 text-xs font-semibold text-slate-200">
-        <i data-lucide="refresh-cw" class="w-4 h-4"></i> <span>同步</span><span id="syncDotM" class="hidden w-2.5 h-2.5 rounded-full bg-orange-400 ring-2 ring-orange-400/30"></span>
+    <div class="flex md:hidden items-center gap-1 shrink-0">
+      <button type="button" onclick="syncToCloud(true)" aria-label="同步" class="relative flex items-center justify-center w-9 h-9 rounded-lg bg-slate-700 active:bg-slate-600 text-slate-200">
+        <i data-lucide="refresh-cw" class="w-4 h-4"></i><span id="syncDotM" class="hidden absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-orange-400 ring-2 ring-orange-400/30"></span>
       </button>
       <button type="button" onclick="openRecover()" aria-label="同步记录" class="w-9 h-9 rounded-lg bg-slate-700 active:bg-slate-600 text-sm">📋</button>
       <button type="button" id="menuBtn" onclick="toggleMobileMenu()" aria-label="菜单" class="w-9 h-9 rounded-lg bg-slate-700 active:bg-slate-600 text-slate-200 text-lg leading-none">☰</button>
@@ -751,7 +751,7 @@ body.cut-open #cutSheet { display: block; position: fixed; inset: 0; z-index: 99
 <nav id="bottomNav" class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-slate-800 border-t border-slate-700 grid grid-cols-5 shadow-2xl" style="padding-bottom:env(safe-area-inset-bottom,0px)">
   <button type="button" id="bnav-dashboard" onclick="switchTab('dashboard')" class="bn flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] text-slate-400"><span class="text-xl leading-none">🏠</span><span>首页</span></button>
   <button type="button" id="bnav-jobs" onclick="switchTab('jobs')" class="bn flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] text-slate-400"><span class="text-xl leading-none">👥</span><span>客户</span></button>
-  <button type="button" id="bnav-calendar" onclick="switchTab('calendar')" class="bn flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] text-slate-400"><span class="text-xl leading-none">📅</span><span>日历</span></button>
+  <button type="button" id="bnav-calendar" onclick="switchTab('calendar')" class="bn flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] text-slate-400"><span class="leading-none" style="height:1.25rem;display:flex;align-items:center"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" style="display:block"><rect x="3" y="4.5" width="18" height="17" rx="3" fill="#e2e8f0"/><path d="M3 8.5a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4V10H3z" fill="#ef4444"/><rect x="7" y="2" width="2" height="5" rx="1" fill="#475569"/><rect x="15" y="2" width="2" height="5" rx="1" fill="#475569"/><g fill="#64748b"><rect x="6.5" y="12.5" width="3" height="2.5" rx=".6"/><rect x="10.5" y="12.5" width="3" height="2.5" rx=".6"/><rect x="14.5" y="12.5" width="3" height="2.5" rx=".6"/><rect x="6.5" y="16.5" width="3" height="2.5" rx=".6"/><rect x="10.5" y="16.5" width="3" height="2.5" rx=".6"/></g></svg></span><span>日历</span></button>
   <button type="button" id="bnav-optimizer" onclick="switchTab('optimizer')" class="bn flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] text-slate-400"><span class="text-xl leading-none">✂️</span><span>裁膜</span></button>
   <button type="button" id="bnav-invoices" onclick="switchTab('invoices')" class="bn flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] text-slate-400"><span class="text-xl leading-none">🧾</span><span>发票</span></button>
 </nav>
@@ -1525,7 +1525,7 @@ async function undoSync(t, ids) {
       cm.set(k, r); restore.push(r); done.push(it);
     });
     if (!done.length) { showToast('云端这些客户之后又被别的设备改过，没有撤回：' + skipped.join('、'), true); return; }
-    const body = JSON.stringify({ version: 'v14.27', updatedAt: new Date().toISOString(), clients: Array.from(cm.values()), deleted: del, settings: cloudSettings });
+    const body = JSON.stringify({ version: 'v14.28', updatedAt: new Date().toISOString(), clients: Array.from(cm.values()), deleted: del, settings: cloudSettings });
     const up = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fid.id}?uploadType=media`, { method: 'PATCH', headers: { ...auth, 'Content-Type': 'application/json' }, body });
     if (up.status === 401) { handleTokenExpired(); return; } if (!up.ok) throw new Error('upload ' + up.status);
     if (!(await dbPutRaw(restore))) throw new Error('写入本机数据失败');
@@ -1606,7 +1606,7 @@ async function syncToCloud(showAlert = false) {
     else if ((settingsOut.updatedAt || 0) > csUp) settingsCloudChanged = true;
 
     if (!fileId || m.cloudChanged || settingsCloudChanged) {
-      const fileContent = JSON.stringify({ version: 'v14.27', updatedAt: new Date().toISOString(), clients: m.merged, deleted: m.del, settings: settingsOut });
+      const fileContent = JSON.stringify({ version: 'v14.28', updatedAt: new Date().toISOString(), clients: m.merged, deleted: m.del, settings: settingsOut });
       let up;
       if (fileId) {
         up = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`, {
@@ -2412,12 +2412,14 @@ function tgtStatus(lag, weekBase) {   // lag > 0 = 落后
   if (lag >= 2 * weekBase) return { c: 'rose', label: `落后 ${salesMoney(lag)}（两周以上）` };
   return { c: 'amber', label: `落后 ${salesMoney(lag)}` };
 }
-function tgtCardHtml(title, range, p, st, line1, line2) {
+function tgtCardHtml(title, range, p, st, line1, line2) {   // v14.28：金额单独一行不折行，“还差”标签固定在标题行右侧，进度条加图例
   const scale = Math.max(p.need, p.done + p.booked, 1), dp = Math.min(100, p.done / scale * 100), bp = Math.min(100 - dp, p.booked / scale * 100);
-  return `<div class="bg-slate-800 border border-slate-700 rounded-2xl p-4"><div class="flex justify-between items-baseline gap-2"><span class="font-bold text-white text-sm">${title}</span><span class="text-[11px] text-slate-500">${range}</span></div>
-    <div class="flex justify-between items-baseline mt-1 gap-2"><span class="text-xl font-bold text-white font-mono">${salesMoney(p.done)} <span class="text-xs font-normal text-slate-400">/ ${salesMoney(p.need)}</span></span><span class="text-[11px] px-2 py-0.5 rounded-md bg-${st.c}-500/15 text-${st.c}-300 border border-${st.c}-500/30 whitespace-nowrap">${st.label}</span></div>
-    <div class="relative h-3 rounded-full bg-slate-900 mt-2 overflow-hidden"><div class="absolute inset-y-0 left-0 bg-${st.c}-500" style="width:${dp}%"></div><div class="absolute inset-y-0 bg-${st.c}-500/25 border-l border-${st.c}-500/50" style="left:${dp}%;width:${bp}%"></div></div>
-    <div class="text-[11px] text-slate-400 mt-1.5 leading-relaxed">${line1}</div><div class="text-[11px] text-slate-300 leading-relaxed">${line2}</div></div>`;
+  const sw = (cls, extra) => `<i class="inline-block w-2.5 h-2.5 rounded-sm align-middle mr-1 ${cls}" style="${extra || ''}"></i>`;
+  return `<div class="bg-slate-800 border border-slate-700 rounded-2xl p-4"><div class="flex flex-wrap justify-between items-center gap-x-2 gap-y-1"><div class="whitespace-nowrap"><span class="font-bold text-white text-sm">${title}</span><span class="text-xs text-slate-400 ml-2">${range}</span></div><span class="text-xs px-2 py-0.5 rounded-md bg-${st.c}-500/15 text-${st.c}-300 border border-${st.c}-500/30 whitespace-nowrap">${st.label}</span></div>
+    <div class="mt-1.5 whitespace-nowrap"><span class="text-xl font-bold text-white font-mono">${salesMoney(p.done)}</span><span class="text-sm text-slate-400 font-mono ml-1.5">/ ${salesMoney(p.need)}</span></div>
+    <div class="relative h-3 rounded-full bg-slate-900 mt-2 overflow-hidden"><div class="absolute inset-y-0 left-0 bg-${st.c}-500" style="width:${dp}%"></div><div class="absolute inset-y-0 bg-${st.c}-500/25" style="left:${dp}%;width:${bp}%;${dp > 0.5 && bp > 0.5 ? 'border-left:1px solid rgba(255,255,255,.25)' : ''}"></div></div>
+    <div class="text-[11px] text-slate-400 mt-1.5 flex flex-wrap gap-x-3"><span class="whitespace-nowrap">${sw('bg-' + st.c + '-500')}已完成</span><span class="whitespace-nowrap">${sw('bg-' + st.c + '-500/25')}已预约</span><span class="whitespace-nowrap">${sw('bg-slate-900', 'border:1px solid #475569')}还没安排</span></div>
+    <div class="text-xs text-slate-300 mt-2 leading-relaxed">${line1}</div><div class="text-xs text-slate-200 mt-0.5 leading-relaxed">${line2}</div></div>`;
 }
 function renderDashTargets(clients, today) {
   const box = document.getElementById('dashTargetBox'); if (!box) return;
@@ -2428,9 +2430,9 @@ function renderDashTargets(clients, today) {
   const cardSt = (rem) => rem <= 0.005 ? { c: 'emerald', label: '已达标' } : { c: 'amber', label: `还差 ${salesMoney(rem)}` };   // v14.24：每张卡只看这一期还差多少
   const rate = (x) => ev.avgRate > 0 && x > 0 ? `，约 ${(x / ev.avgRate).toFixed(1)} m²` : '';
   const carryTxt = (p, unit) => p.carry > 0.5 ? `${unit}以前落后 ${salesMoney(p.carry)}` : p.carry < -0.5 ? `已超前 ${salesMoney(-p.carry)}` : '没有落后';
-  const mk = (title, range, a, b, unit) => { const p = tgtPeriod(model, ev, a, b, today); const l2 = p.remaining <= 0.005 ? `<span class="text-emerald-300">${unit}已达标，可以休息，或把新活排到后面</span>` : `已预约 ${salesMoney(p.booked)} · 还需安排 <b class="text-white">${salesMoney(p.toSchedule)}</b>${rate(p.toSchedule)}`; return tgtCardHtml(title, range, p, cardSt(p.remaining), `原定${unit}基准 ${salesMoney(p.base)} · ${carryTxt(p, unit)} → ${unit}需要 ${salesMoney(p.need)}`, l2); };
+  const mk = (title, range, a, b, unit) => { const p = tgtPeriod(model, ev, a, b, today); const N = (t) => `<span class="whitespace-nowrap">${t}</span>`; const l2 = p.remaining <= 0.005 ? `<span class="text-emerald-300">${unit}已达标，可以休息，或把新活排到后面</span>` : `${N('已预约 ' + salesMoney(p.booked))} · ${N('还需安排 <b class="text-white">' + salesMoney(p.toSchedule) + '</b>' + rate(p.toSchedule))}`; return tgtCardHtml(title, range, p, cardSt(p.remaining), `${N('原定' + unit + '基准 ' + salesMoney(p.base))} · ${N(carryTxt(p, unit))} ${N('→ ' + unit + '需要 ' + salesMoney(p.need))}`, l2); };
   const yp = { need: model.total, done: evSum(ev.done, model.from0, model.end), booked: evSum(ev.booked, today, model.end), toNow: model.planCum(today) };
-  const yearCard = tgtCardHtml('本财年（4 月 1 日起）', `目标 ${salesMoney(model.total)} · 从 ${formatDateNZ(model.from0)} 起算`, yp, cardSt(Math.max(0, r2(model.total - yp.done))), `剩余约 ${(model.W(isoAddDays(today, 1), model.end) / 7).toFixed(1)} 个工作周（已扣除休息）`, `已预约 ${salesMoney(yp.booked)} · 离目标还差 ${salesMoney(Math.max(0, r2(model.total - yp.done)))}`);
+  const yearCard = tgtCardHtml('本财年', `至 ${formatDateNZ(model.end)}`, yp, cardSt(Math.max(0, r2(model.total - yp.done))), `<span class="whitespace-nowrap">目标从 ${formatDateNZ(model.from0)} 起算</span> · <span class="whitespace-nowrap">剩余约 ${(model.W(isoAddDays(today, 1), model.end) / 7).toFixed(1)} 个工作周（已扣除休息）</span>`, `<span class="whitespace-nowrap">已预约 ${salesMoney(yp.booked)}</span> · <span class="whitespace-nowrap">离目标还差 ${salesMoney(Math.max(0, r2(model.total - yp.done)))}</span>`);
   box.innerHTML = mk('本周', `${dm(ws)} – ${dm(we)}`, ws, we, '本周') + mk('本月', `${Number(today.slice(5, 7))} 月`, ms, me, '本月') + yearCard
     + `<details class="bg-slate-800 border border-slate-700 rounded-2xl p-4"><summary class="cursor-pointer font-bold text-white text-sm list-none">📅 排期参考：接到新活，放哪一周 ▾</summary><div class="mt-2 space-y-2"><label class="block text-xs text-slate-400">新活金额 $（不含 GST，可以不填）<input id="dashNewJob" type="number" step="1" inputmode="numeric" oninput="renderPlannerBody()" class="mt-1 w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white font-mono"></label><div id="dashPlannerBody"></div></div></details>`;
   renderPlannerBody();
@@ -3253,8 +3255,8 @@ function salesRange(r) {
 }
 function renderDashSales(clients, today) {
   const el = document.getElementById('dashSales'); if (!el) return;
-  const w = salesCompute(clients, today)[0], cell = (label, v) => `<div class="bg-slate-900 rounded-xl px-2 py-2 text-center"><div class="text-[10px] text-slate-400">${label}</div><div class="text-[13px] font-mono font-bold text-white mt-0.5">${salesMoney(v)}</div></div>`;
-  el.innerHTML = cell('不含 GST', w.ex) + cell('含 GST', w.total) + cell('未收款', w.outAll);
+  const w = salesCompute(clients, today)[0], cell = (label, v) => `<div class="bg-slate-900 rounded-xl px-2 py-2 text-center"><div class="text-[11px] text-slate-400">${label}</div><div class="text-[13px] font-mono font-bold text-white mt-0.5">${salesMoney(v)}</div></div>`;
+  el.innerHTML = cell('不含 GST', w.ex) + cell('含 GST', w.total) + cell('累计未收款', w.outAll);
   const rg = document.getElementById('dashSalesRange'); if (rg) rg.textContent = salesRange(w);
 }
 async function renderSales() {
@@ -5447,7 +5449,7 @@ async function renderPrintableInvoice(opts = {}) {
 async function exportDataJSON() {   // v14.26：备份 = 客户 + 删除记录 + 设置 + 格式版本（用 Blob 下载，照片多也不容易失败）
   const clients = await dbGetAllClients();
   try { localStorage.setItem('tintpro_last_export', String(Date.now())); } catch(e) {}
-  const pkg = { format: 'tintpro-backup', formatVersion: 2, appVersion: 'v14.27', exportedAt: new Date().toISOString(), clients, deleted: loadTombstones(), settings: loadSettings() };
+  const pkg = { format: 'tintpro-backup', formatVersion: 2, appVersion: 'v14.28', exportedAt: new Date().toISOString(), clients, deleted: loadTombstones(), settings: loadSettings() };
   downloadBlob(new Blob([JSON.stringify(pkg, null, 2)], { type: 'application/json' }), `TintPro_Manager_Backup_${todayISO()}.json`);
 }
 
