@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="TintPro">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>TintPro Manager v14.29 Pro - Light & Salt / Bayview Edition</title>
+<title>TintPro Manager v14.30 Pro - Light & Salt / Bayview Edition</title>
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <script src="https://unpkg.com/lucide@1.61.0"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -101,7 +101,7 @@ body.cut-open #cutSheet { display: block; position: fixed; inset: 0; z-index: 99
       </div>
       <div class="min-w-0">
         <h1 class="text-sm md:text-base font-bold text-white flex items-center gap-1.5 md:gap-2 whitespace-nowrap">
-          TintPro<span class="hidden md:inline"> Manager</span> <span class="text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30 shrink-0">v14.29<span class="hidden md:inline"> Pro</span></span>
+          TintPro<span class="hidden md:inline"> Manager</span> <span class="text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30 shrink-0">v14.30<span class="hidden md:inline"> Pro</span></span>
         </h1>
         <p class="hidden md:block text-[11px] text-slate-400">Light and Salt Ltd t/a Bayview Window Tinting</p>
       </div>
@@ -1526,7 +1526,7 @@ async function undoSync(t, ids) {
       cm.set(k, r); restore.push(r); done.push(it);
     });
     if (!done.length) { showToast('云端这些客户之后又被别的设备改过，没有撤回：' + skipped.join('、'), true); return; }
-    const body = JSON.stringify({ version: 'v14.29', updatedAt: new Date().toISOString(), clients: Array.from(cm.values()), deleted: del, settings: cloudSettings });
+    const body = JSON.stringify({ version: 'v14.30', updatedAt: new Date().toISOString(), clients: Array.from(cm.values()), deleted: del, settings: cloudSettings });
     const up = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fid.id}?uploadType=media`, { method: 'PATCH', headers: { ...auth, 'Content-Type': 'application/json' }, body });
     if (up.status === 401) { handleTokenExpired(); return; } if (!up.ok) throw new Error('upload ' + up.status);
     if (!(await dbPutRaw(restore))) throw new Error('写入本机数据失败');
@@ -1607,7 +1607,7 @@ async function syncToCloud(showAlert = false) {
     else if ((settingsOut.updatedAt || 0) > csUp) settingsCloudChanged = true;
 
     if (!fileId || m.cloudChanged || settingsCloudChanged) {
-      const fileContent = JSON.stringify({ version: 'v14.29', updatedAt: new Date().toISOString(), clients: m.merged, deleted: m.del, settings: settingsOut });
+      const fileContent = JSON.stringify({ version: 'v14.30', updatedAt: new Date().toISOString(), clients: m.merged, deleted: m.del, settings: settingsOut });
       let up;
       if (fileId) {
         up = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`, {
@@ -3978,12 +3978,8 @@ async function quoteToInvoice(cid, jid) {
   const lead = String(j.title || '').split('\n')[0].trim() || 'Supply and installation of window film';
   const lines = [];
   const hasStrip = calc.rooms.some(r => r.lines.some(l => l.kind === 'strip'));
-  if (j.quote.display === 'total') { if (hasStrip) { lines.push([`${lead} - ${lblOf(j.quote, 'film')}`, calc.filmSum]); lines.push([`${lead} - ${lblOf(j.quote, 'strip')}`, calc.stripSum]); } else lines.push([lead, calc.roomsSum]); }
-  else calc.rooms.forEach(r => {
-    if (r.virtual) { lines.push([lead, r.amount]); return; }
-    if (!hasStrip) { lines.push([r.items.length ? `${lead} - ${r.name}: ${lineDesc(r.items, r.other)}` : `${lead} - ${r.name} (${r.count} window${r.count > 1 ? 's' : ''})`, r.amount]); return; }
-    r.lines.forEach(l => { const dsc = l.kind === 'strip' ? lineDesc(r.stripItems, r.stripOther) : lineDesc(r.items, r.other); lines.push([`${lead} - ${r.name}\n${lblOf(j.quote, l.kind)}${dsc ? ': ' + dsc : ''}`, l.amount]); });
-  });
+  // v14.30：发票写得简练——不管报价单是按房间还是汇总显示，发票都只用一句总说明 + 总金额（有压条时膜和压条各一行）。要给客人看明细，报价单里已经有。
+  if (hasStrip) { lines.push([`${lead} - ${lblOf(j.quote, 'film')}`, calc.filmSum]); lines.push([`${lead} - ${lblOf(j.quote, 'strip')}`, calc.stripSum]); } else lines.push([lead, calc.roomsSum]);
   if (calc.callout) lines.push(['Call-out fee', calc.callout]);
   if (calc.extra) lines.push([j.quote.extraLabel || 'Additional charges', calc.extra]);
   document.getElementById('invoiceItemsContainer').innerHTML = '';
@@ -5475,7 +5471,7 @@ async function renderPrintableInvoice(opts = {}) {
 async function exportDataJSON() {   // v14.26：备份 = 客户 + 删除记录 + 设置 + 格式版本（用 Blob 下载，照片多也不容易失败）
   const clients = await dbGetAllClients();
   try { localStorage.setItem('tintpro_last_export', String(Date.now())); } catch(e) {}
-  const pkg = { format: 'tintpro-backup', formatVersion: 2, appVersion: 'v14.29', exportedAt: new Date().toISOString(), clients, deleted: loadTombstones(), settings: loadSettings() };
+  const pkg = { format: 'tintpro-backup', formatVersion: 2, appVersion: 'v14.30', exportedAt: new Date().toISOString(), clients, deleted: loadTombstones(), settings: loadSettings() };
   downloadBlob(new Blob([JSON.stringify(pkg, null, 2)], { type: 'application/json' }), `TintPro_Manager_Backup_${todayISO()}.json`);
 }
 
