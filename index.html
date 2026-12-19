@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="TintPro">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>TintPro Manager v14.28 Pro - Light & Salt / Bayview Edition</title>
+<title>TintPro Manager v14.29 Pro - Light & Salt / Bayview Edition</title>
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <script src="https://unpkg.com/lucide@1.61.0"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -101,7 +101,7 @@ body.cut-open #cutSheet { display: block; position: fixed; inset: 0; z-index: 99
       </div>
       <div class="min-w-0">
         <h1 class="text-sm md:text-base font-bold text-white flex items-center gap-1.5 md:gap-2 whitespace-nowrap">
-          TintPro<span class="hidden md:inline"> Manager</span> <span class="text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30 shrink-0">v14.28<span class="hidden md:inline"> Pro</span></span>
+          TintPro<span class="hidden md:inline"> Manager</span> <span class="text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30 shrink-0">v14.29<span class="hidden md:inline"> Pro</span></span>
         </h1>
         <p class="hidden md:block text-[11px] text-slate-400">Light and Salt Ltd t/a Bayview Window Tinting</p>
       </div>
@@ -241,9 +241,10 @@ body.cut-open #cutSheet { display: block; position: fixed; inset: 0; z-index: 99
           </div>
         </div>
         <div class="bg-slate-900 border border-slate-700 rounded-xl p-3 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs items-end">
-          <div><label class="text-slate-400 block mb-1">关联客户</label><select id="optClient" onchange="onOptClientChange()" class="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white"><option value="">不关联（临时计算，不保存）</option></select></div>
+          <div><div class="flex items-center justify-between mb-1"><label class="text-slate-400">关联客户</label><button type="button" id="optEditClientBtn" onclick="optEditClient()" class="hidden px-2 py-0.5 rounded-md bg-slate-700 hover:bg-slate-600 text-sky-300 font-semibold">✏️ 客户资料</button></div><select id="optClient" onchange="onOptClientChange()" class="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white"><option value="">不关联（临时计算，不保存）</option></select></div>
           <div><label class="text-slate-400 block mb-1">关联工作</label><select id="optJob" onchange="onOptJobChange()" disabled class="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white"></select></div>
           <div id="optSaveState" class="text-[11px] text-slate-400 pb-2">未关联：数据不会保存</div>
+          <div id="optClientInfo" class="hidden sm:col-span-3 text-[11px] text-slate-300 leading-relaxed border-t border-slate-700 pt-2"></div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
           <div><label class="text-slate-400 block mb-1">膜卷宽度 (mm)</label><input type="number" id="optRollWidth" value="1524" oninput="optimizeRollLayout()" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white font-mono"></div>
@@ -1525,7 +1526,7 @@ async function undoSync(t, ids) {
       cm.set(k, r); restore.push(r); done.push(it);
     });
     if (!done.length) { showToast('云端这些客户之后又被别的设备改过，没有撤回：' + skipped.join('、'), true); return; }
-    const body = JSON.stringify({ version: 'v14.28', updatedAt: new Date().toISOString(), clients: Array.from(cm.values()), deleted: del, settings: cloudSettings });
+    const body = JSON.stringify({ version: 'v14.29', updatedAt: new Date().toISOString(), clients: Array.from(cm.values()), deleted: del, settings: cloudSettings });
     const up = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fid.id}?uploadType=media`, { method: 'PATCH', headers: { ...auth, 'Content-Type': 'application/json' }, body });
     if (up.status === 401) { handleTokenExpired(); return; } if (!up.ok) throw new Error('upload ' + up.status);
     if (!(await dbPutRaw(restore))) throw new Error('写入本机数据失败');
@@ -1606,7 +1607,7 @@ async function syncToCloud(showAlert = false) {
     else if ((settingsOut.updatedAt || 0) > csUp) settingsCloudChanged = true;
 
     if (!fileId || m.cloudChanged || settingsCloudChanged) {
-      const fileContent = JSON.stringify({ version: 'v14.28', updatedAt: new Date().toISOString(), clients: m.merged, deleted: m.del, settings: settingsOut });
+      const fileContent = JSON.stringify({ version: 'v14.29', updatedAt: new Date().toISOString(), clients: m.merged, deleted: m.del, settings: settingsOut });
       let up;
       if (fileId) {
         up = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`, {
@@ -3106,10 +3107,34 @@ async function populateOptClients(keep) {
   sel.value = prev || '';
   if (sel.value !== String(prev || '')) sel.value = '';
 }
+let optEditCtx = null;   // v14.29：从裁膜页打开客户资料窗口时，记住当时选的客户和工作，关闭后回来
+function optRenderClientInfo(c) {
+  const box = document.getElementById('optClientInfo'), btn = document.getElementById('optEditClientBtn'); if (!box || !btn) return;
+  if (!c) { box.classList.add('hidden'); box.innerHTML = ''; btn.classList.add('hidden'); return; }
+  btn.classList.remove('hidden');
+  const part = (lbl, v) => `<span class="whitespace-nowrap mr-3">${lbl} ${v ? escapeHtml(String(v)) : '<span class="text-amber-300">未填</span>'}</span>`;
+  box.innerHTML = part('姓名', c.name) + part('电话', c.phone) + part('邮箱', c.email) + `<span class="mr-3">地址 ${c.address ? escapeHtml(String(c.address)) : '<span class="text-amber-300">未填</span>'}${c.suburb ? '，' + escapeHtml(String(c.suburb)) : ''}</span>`;
+  box.classList.remove('hidden');
+}
+async function optEditClient() {
+  const cid = document.getElementById('optClient').value; if (!cid) return;
+  const jid = document.getElementById('optJob').value;
+  if (optTimer) { clearTimeout(optTimer); optTimer = null; if (optLinked && !optLoading) await saveOptToJob(); }   // 先把裁膜页没存的尺寸存好，免得和客户窗口里的旧数据互相覆盖
+  optEditCtx = { clientId: cid, jobId: jid };
+  await openClientModal(cid);
+}
+async function optAfterClientEdit(ctx) {
+  try {
+    await populateOptClients(ctx.clientId);
+    const sel = document.getElementById('optClient');
+    if (sel.value === String(ctx.clientId)) await onOptClientChange(ctx.jobId); else await onOptClientChange();
+  } catch (e) { console.error(e); }
+}
 async function onOptClientChange(jobId) {
   const sel = document.getElementById('optClient'), js = document.getElementById('optJob');
-  if (!sel.value) { js.innerHTML = ''; js.disabled = true; optLinked = null; if (optZones) { optLoadTable(optCollectPanels(), null); optimizeRollLayout(); } optSyncButtons(); setOptState('未关联：数据不会保存'); const st = document.getElementById('oqState'); if (st) st.textContent = '未关联工作：只能试算，不能保存'; return; }
+  if (!sel.value) { optRenderClientInfo(null); js.innerHTML = ''; js.disabled = true; optLinked = null; if (optZones) { optLoadTable(optCollectPanels(), null); optimizeRollLayout(); } optSyncButtons(); setOptState('未关联：数据不会保存'); const st = document.getElementById('oqState'); if (st) st.textContent = '未关联工作：只能试算，不能保存'; return; }
   const c = (await dbGetActiveClients()).find(x => String(x.id) === sel.value);
+  optRenderClientInfo(c);
   const jobs = (c && c.jobs) || [];
   if (!jobs.length) { js.innerHTML = ''; js.disabled = true; optLinked = null; setOptState('该客户还没有工作，请先在客户档案里添加'); return; }
   js.disabled = false;
@@ -4262,6 +4287,7 @@ function closeClientModalNow() {
   currentPhotos = [];
   currentClientJobs = [];
   if (was) { refreshAllLists(); renderCalendar(); populateInvoiceClientSelect(); if (accessToken) syncToCloud(false); }   // 自动保存过：关闭时刷新列表并同步一次
+  if (optEditCtx) { const ctx = optEditCtx; optEditCtx = null; optAfterClientEdit(ctx); }   // v14.29：从裁膜页进来的，回到裁膜页并刷新客户信息
 }
 
 function renderClientJobsList() {
@@ -5449,7 +5475,7 @@ async function renderPrintableInvoice(opts = {}) {
 async function exportDataJSON() {   // v14.26：备份 = 客户 + 删除记录 + 设置 + 格式版本（用 Blob 下载，照片多也不容易失败）
   const clients = await dbGetAllClients();
   try { localStorage.setItem('tintpro_last_export', String(Date.now())); } catch(e) {}
-  const pkg = { format: 'tintpro-backup', formatVersion: 2, appVersion: 'v14.28', exportedAt: new Date().toISOString(), clients, deleted: loadTombstones(), settings: loadSettings() };
+  const pkg = { format: 'tintpro-backup', formatVersion: 2, appVersion: 'v14.29', exportedAt: new Date().toISOString(), clients, deleted: loadTombstones(), settings: loadSettings() };
   downloadBlob(new Blob([JSON.stringify(pkg, null, 2)], { type: 'application/json' }), `TintPro_Manager_Backup_${todayISO()}.json`);
 }
 
