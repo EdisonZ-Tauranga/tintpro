@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="TintPro">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>TintPro Manager v14.30 Pro - Light & Salt / Bayview Edition</title>
+<title>TintPro Manager v14.31 Pro - Light & Salt / Bayview Edition</title>
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <script src="https://unpkg.com/lucide@1.61.0"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -101,7 +101,7 @@ body.cut-open #cutSheet { display: block; position: fixed; inset: 0; z-index: 99
       </div>
       <div class="min-w-0">
         <h1 class="text-sm md:text-base font-bold text-white flex items-center gap-1.5 md:gap-2 whitespace-nowrap">
-          TintPro<span class="hidden md:inline"> Manager</span> <span class="text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30 shrink-0">v14.30<span class="hidden md:inline"> Pro</span></span>
+          TintPro<span class="hidden md:inline"> Manager</span> <span class="text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30 shrink-0">v14.31<span class="hidden md:inline"> Pro</span></span>
         </h1>
         <p class="hidden md:block text-[11px] text-slate-400">Light and Salt Ltd t/a Bayview Window Tinting</p>
       </div>
@@ -409,7 +409,7 @@ body.cut-open #cutSheet { display: block; position: fixed; inset: 0; z-index: 99
           <div class="space-y-2">
             <div class="flex justify-between items-center gap-2">
               <span class="font-bold text-slate-300 text-sm">项目明细<span class="font-normal text-slate-500 text-xs">（不含 GST）</span></span>
-              <button onclick="addInvoiceItemRow('', 'fixed', 1, 0, 0, 0)" class="shrink-0 whitespace-nowrap px-3 h-9 bg-sky-600 hover:bg-sky-500 text-white text-xs rounded-lg">+ 添加项目</button>
+              <div class="flex items-center gap-2 shrink-0"><button type="button" onclick="reimportInvoiceFromQuote()" class="whitespace-nowrap px-3 h-9 bg-slate-700 hover:bg-slate-600 text-sky-300 text-xs rounded-lg">🔄 按报价重新带入</button><button onclick="addInvoiceItemRow('', 'fixed', 1, 0, 0, 0)" class="whitespace-nowrap px-3 h-9 bg-sky-600 hover:bg-sky-500 text-white text-xs rounded-lg">+ 添加项目</button></div>
             </div>
             <div class="flex items-center gap-3">
               <select id="tplSelect" onchange="insertTemplate(this.value)" class="flex-1 min-w-0 h-9 bg-slate-900 border border-slate-700 rounded-lg px-2 text-xs text-white"></select>
@@ -1526,7 +1526,7 @@ async function undoSync(t, ids) {
       cm.set(k, r); restore.push(r); done.push(it);
     });
     if (!done.length) { showToast('云端这些客户之后又被别的设备改过，没有撤回：' + skipped.join('、'), true); return; }
-    const body = JSON.stringify({ version: 'v14.30', updatedAt: new Date().toISOString(), clients: Array.from(cm.values()), deleted: del, settings: cloudSettings });
+    const body = JSON.stringify({ version: 'v14.31', updatedAt: new Date().toISOString(), clients: Array.from(cm.values()), deleted: del, settings: cloudSettings });
     const up = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fid.id}?uploadType=media`, { method: 'PATCH', headers: { ...auth, 'Content-Type': 'application/json' }, body });
     if (up.status === 401) { handleTokenExpired(); return; } if (!up.ok) throw new Error('upload ' + up.status);
     if (!(await dbPutRaw(restore))) throw new Error('写入本机数据失败');
@@ -1607,7 +1607,7 @@ async function syncToCloud(showAlert = false) {
     else if ((settingsOut.updatedAt || 0) > csUp) settingsCloudChanged = true;
 
     if (!fileId || m.cloudChanged || settingsCloudChanged) {
-      const fileContent = JSON.stringify({ version: 'v14.30', updatedAt: new Date().toISOString(), clients: m.merged, deleted: m.del, settings: settingsOut });
+      const fileContent = JSON.stringify({ version: 'v14.31', updatedAt: new Date().toISOString(), clients: m.merged, deleted: m.del, settings: settingsOut });
       let up;
       if (fileId) {
         up = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`, {
@@ -3965,6 +3965,40 @@ async function quoteToInvoiceFromModal(jobId) {
   if (!document.getElementById('clientModal').classList.contains('hidden')) return;
   quoteToInvoice(cid, jobId);
 }
+function invoiceLinesFromJob(j, calc) {   // v14.31：从报价生成发票明细（新建发票和“重新带入”共用）
+  calc = calc || jobQuoteCalc(j, j.quote);
+  const lead = String(j.title || '').split('\n')[0].trim() || 'Supply and installation of window film';
+  const lines = [];
+  const hasStrip = calc.rooms.some(r => r.lines.some(l => l.kind === 'strip'));
+  // v14.30：发票写得简练——不管报价单是按房间还是汇总显示，发票都只用一句总说明 + 总金额（有压条时膜和压条各一行）。要给客人看明细，报价单里已经有。
+  if (hasStrip) { lines.push([`${lead} - ${lblOf(j.quote, 'film')}`, calc.filmSum]); lines.push([`${lead} - ${lblOf(j.quote, 'strip')}`, calc.stripSum]); } else lines.push([lead, calc.roomsSum]);
+  if (calc.callout) lines.push(['Call-out fee', calc.callout]);
+  if (calc.extra) lines.push([j.quote.extraLabel || 'Additional charges', calc.extra]);
+  return lines;
+}
+function invRowsSubtotal() {
+  let t = 0;
+  document.querySelectorAll('#invoiceItemsContainer > div').forEach(r => {
+    const m = r.querySelector('.item-mode'); if (!m) return;
+    if (m.value === 'fixed') t += parseFloat(r.querySelector('.item-price').value) || 0;
+    else t += (parseFloat(r.querySelector('.item-area').value) || 0) * (parseFloat(r.querySelector('.item-rate').value) || 0) * (parseFloat(r.querySelector('.item-qty').value) || 1);
+  });
+  return r2(t);
+}
+async function reimportInvoiceFromQuote() {   // v14.31：只换项目明细；发票号、日期、已收定金、客户信息都不动
+  const cid = (document.getElementById('invClientSelect') || {}).value, jid = activeInvoiceJobId;
+  if (!cid || !jid) { showToast('这张发票没有对应的工作，没法按报价带入', true); return; }
+  const c = (await dbGetAllClients()).find(x => String(x.id) === String(cid)), j = c && (c.jobs || []).find(x => x.id === jid);
+  if (!j || !j.quote) { showToast('这条工作还没有报价', true); return; }
+  const calc = jobQuoteCalc(j, j.quote);
+  if (!(calc.subtotal > 0)) { showToast('报价金额为 0，请先完善报价', true); return; }
+  const lines = invoiceLinesFromJob(j, calc), newSub = r2(lines.reduce((a, l) => a + (Number(l[1]) || 0), 0)), oldSub = invRowsSubtotal();
+  const diff = Math.abs(newSub - oldSub) > 0.005;
+  if (!confirm(`把现在的项目明细，换成按报价生成的简练明细？\n\n发票号、日期、已收定金都不变。你手动加过的行会被换掉。\n不含 GST 合计：现在 ${salesMoney(oldSub)}，换后 ${salesMoney(newSub)}${diff ? '\n\n⚠️ 两个金额不一样（报价在发票之后改过？），请换完后核对。' : ''}`)) return;
+  document.getElementById('invoiceItemsContainer').innerHTML = '';
+  lines.forEach(([d, a]) => addInvoiceItemRow(d, 'fixed', 1, 0, 0, a));
+  recalcInvoiceTotals(); showToast('✅ 已换成按报价生成的明细，请核对后预览或保存');
+}
 async function quoteToInvoice(cid, jid) {
   const c = (await dbGetAllClients()).find(x => String(x.id) === String(cid)); let j = c && (c.jobs || []).find(x => x.id === jid);
   if (!j || !j.quote) { showToast('这条工作还没有报价', true); return; }
@@ -3975,13 +4009,7 @@ async function quoteToInvoice(cid, jid) {
   const calc = jobQuoteCalc(j, j.quote);
   if (!(calc.subtotal > 0)) { showToast('报价金额为 0，请先完善报价', true); return; }
   await openInvoiceByIds(cid, jid, false);
-  const lead = String(j.title || '').split('\n')[0].trim() || 'Supply and installation of window film';
-  const lines = [];
-  const hasStrip = calc.rooms.some(r => r.lines.some(l => l.kind === 'strip'));
-  // v14.30：发票写得简练——不管报价单是按房间还是汇总显示，发票都只用一句总说明 + 总金额（有压条时膜和压条各一行）。要给客人看明细，报价单里已经有。
-  if (hasStrip) { lines.push([`${lead} - ${lblOf(j.quote, 'film')}`, calc.filmSum]); lines.push([`${lead} - ${lblOf(j.quote, 'strip')}`, calc.stripSum]); } else lines.push([lead, calc.roomsSum]);
-  if (calc.callout) lines.push(['Call-out fee', calc.callout]);
-  if (calc.extra) lines.push([j.quote.extraLabel || 'Additional charges', calc.extra]);
+  const lines = invoiceLinesFromJob(j, calc);
   document.getElementById('invoiceItemsContainer').innerHTML = '';
   lines.forEach(([d, a]) => addInvoiceItemRow(d, 'fixed', 1, 0, 0, a));
   recalcInvoiceTotals(); showToast('✅ 已按报价单带入发票，请核对后预览或保存');
@@ -5471,7 +5499,7 @@ async function renderPrintableInvoice(opts = {}) {
 async function exportDataJSON() {   // v14.26：备份 = 客户 + 删除记录 + 设置 + 格式版本（用 Blob 下载，照片多也不容易失败）
   const clients = await dbGetAllClients();
   try { localStorage.setItem('tintpro_last_export', String(Date.now())); } catch(e) {}
-  const pkg = { format: 'tintpro-backup', formatVersion: 2, appVersion: 'v14.30', exportedAt: new Date().toISOString(), clients, deleted: loadTombstones(), settings: loadSettings() };
+  const pkg = { format: 'tintpro-backup', formatVersion: 2, appVersion: 'v14.31', exportedAt: new Date().toISOString(), clients, deleted: loadTombstones(), settings: loadSettings() };
   downloadBlob(new Blob([JSON.stringify(pkg, null, 2)], { type: 'application/json' }), `TintPro_Manager_Backup_${todayISO()}.json`);
 }
 
