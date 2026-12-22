@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="TintPro">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>TintPro Manager v14.33 Pro - Light & Salt / Bayview Edition</title>
+<title>TintPro Manager v14.34 Pro - Light & Salt / Bayview Edition</title>
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <script src="https://unpkg.com/lucide@1.61.0"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -101,7 +101,7 @@ body.cut-open #cutSheet { display: block; position: fixed; inset: 0; z-index: 99
       </div>
       <div class="min-w-0">
         <h1 class="text-sm md:text-base font-bold text-white flex items-center gap-1.5 md:gap-2 whitespace-nowrap">
-          TintPro<span class="hidden md:inline"> Manager</span> <span class="text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30 shrink-0">v14.33<span class="hidden md:inline"> Pro</span></span>
+          TintPro<span class="hidden md:inline"> Manager</span> <span class="text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30 shrink-0">v14.34<span class="hidden md:inline"> Pro</span></span>
         </h1>
         <p class="hidden md:block text-[11px] text-slate-400">Light and Salt Ltd t/a Bayview Window Tinting</p>
       </div>
@@ -733,6 +733,11 @@ body.cut-open #cutSheet { display: block; position: fixed; inset: 0; z-index: 99
   <label class="block text-xs text-slate-400">GST 号<input id="bzGst" type="text" class="mt-1 w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white font-mono"></label>
   <p class="text-[11px] text-slate-400">这些信息只保存在这台设备里，并同步到你自己的 Google Drive，不写在网页代码里。留空的项目不会印出来。</p>
   <label class="flex items-start gap-2 text-xs text-slate-300 pt-2 border-t border-slate-700"><input id="stAutoConn" type="checkbox" class="mt-0.5 w-4 h-4 shrink-0"><span>打开软件时自动连接 Google（只在这台设备上生效，默认关闭）。关闭时，需要同步就点“同步”。</span></label>
+  <div class="pt-2 border-t border-slate-700 space-y-2">
+    <label class="flex items-start gap-2 text-xs text-slate-300"><input id="stGcal" type="checkbox" class="mt-0.5 w-4 h-4 shrink-0" onchange="gcalToggle(this.checked)"><span>📅 把预约推送到我的 Google 日历（主日历）。只在这台设备上设置；TintPro 里改了日期，日历跟着改，反过来不会。</span></label>
+    <div id="gcalStatus" class="text-[11px] text-slate-400"></div>
+    <button type="button" onclick="gcalSyncNow(true)" class="w-full px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-sky-300 text-xs font-semibold">🔄 立即同步到 Google 日历</button>
+  </div>
   <button type="button" onclick="closePriceSettings(); openStorage()" class="w-full px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-semibold">💾 存储与照片清理</button>
   <button type="button" onclick="closePriceSettings(); openRecover()" class="w-full px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-semibold">🛟 找回丢失的发票/报价 · 同步记录</button>
   <div class="flex justify-end gap-2 pt-1 sticky bottom-0 z-10 bg-slate-800 -mx-5 -mb-5 px-5 py-3 border-t border-slate-700 rounded-b-2xl"><button type="button" onclick="closePriceSettings()" class="px-3 py-2 rounded-lg bg-slate-600 text-white text-xs">取消</button><button type="button" onclick="savePriceSettings()" class="px-3 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold">保存</button></div>
@@ -821,8 +826,8 @@ function handleGoogleAuth() {
   catch(e) { alert('Google 连接出错，请稍后再试。'); console.error(e); }
 }
 // ---- 同步提醒点：本机有改动没同步 / 很久没同步，“同步”按钮上显示橙色小点 ----
-function markLocalChange() { try { localStorage.setItem(LASTCHG_KEY, String(Date.now())); } catch(e) {} updateSyncDot(); }
-function markSynced() { try { localStorage.setItem(LASTSYNC_KEY, String(Date.now())); } catch(e) {} updateSyncDot(); }
+function markLocalChange() { try { localStorage.setItem(LASTCHG_KEY, String(Date.now())); } catch(e) {} updateSyncDot(); try { gcalSchedule(); } catch(e) {} }
+function markSynced() { try { localStorage.setItem(LASTSYNC_KEY, String(Date.now())); } catch(e) {} updateSyncDot(); try { gcalSchedule(); } catch(e) {} }
 function setAuthText(connected) { ['authBtnText', 'authBtnTextM'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = connected ? 'Google 已连接' : 'Google'; }); }
 function updateSyncDot() {
   const dots = ['syncDot', 'syncDotM'].map(id => document.getElementById(id)).filter(Boolean); if (!dots.length) return;
@@ -830,6 +835,127 @@ function updateSyncDot() {
   const stale = !ls || Date.now() - ls > 8 * 3600 * 1000, changed = lc > ls;
   dots.forEach(dot => { dot.classList.toggle('hidden', !(changed || stale)); dot.title = changed ? '这台设备有修改还没同步，点“同步”' : '已经很久没同步了，点“同步”'; });
 }
+
+// ---- v14.34：把预约推送到 Google 日历（TintPro → Google 单向；日历权限单独申请，不影响原来的 Drive 同步）----
+const GCAL_SCOPE = 'https://www.googleapis.com/auth/calendar.events', GCAL_KEY = 'tintpro_gcal', GCAL_STAT_KEY = 'tintpro_gcal_stat', GCAL_GRANTED_KEY = 'tintpro_gcal_granted', GCAL_HOURS = 3;   // 填了开始时间的预约，日历里默认占 3 小时
+let calToken = null, calTokenExp = 0, calClient = null, calSyncing = false, calAgain = false, calTimer = null, calAuthPending = false, calWaiters = [], calNeedsAuth = false;
+function gcalOn() { try { return localStorage.getItem(GCAL_KEY) === '1'; } catch (e) { return false; } }
+function gcalSetStatus(t) { try { localStorage.setItem(GCAL_STAT_KEY, t); } catch (e) {} const el = document.getElementById('gcalStatus'); if (el) el.textContent = t; }
+function gcalRefreshUi() {
+  const cb = document.getElementById('stGcal'); if (cb) cb.checked = gcalOn();
+  const el = document.getElementById('gcalStatus'); if (el) { let t = ''; try { t = localStorage.getItem(GCAL_STAT_KEY) || ''; } catch (e) {} el.textContent = gcalOn() ? (t || '已打开，还没同步过') : '没打开'; }
+}
+function gcalToggle(on) {
+  try { localStorage.setItem(GCAL_KEY, on ? '1' : '0'); } catch (e) {}
+  calNeedsAuth = false; gcalRefreshUi();
+  if (on) gcalSyncNow(true); else gcalSetStatus('已关闭（日历里已有的事件不会被删除）');
+}
+function gcalGetToken(interactive) {
+  return new Promise(resolve => {
+    if (calToken && Date.now() < calTokenExp - 60000) return resolve(calToken);
+    if (typeof google === 'undefined' || !google.accounts) return resolve(null);
+    const flush = (t) => { calAuthPending = false; const w = calWaiters; calWaiters = []; w.forEach(f => f(t)); };
+    if (!calClient) calClient = google.accounts.oauth2.initTokenClient({
+      client_id: CLIENT_ID, scope: GCAL_SCOPE,
+      callback: (r) => { if (r && r.access_token) { calToken = r.access_token; calTokenExp = Date.now() + (Number(r.expires_in) || 3600) * 1000; try { localStorage.setItem(GCAL_GRANTED_KEY, '1'); } catch (e) {} flush(calToken); } else { calToken = null; flush(null); } },
+      error_callback: () => { calToken = null; flush(null); }
+    });
+    calWaiters.push(resolve);
+    if (calAuthPending) return;
+    calAuthPending = true; setTimeout(() => { if (calAuthPending) flush(null); }, 90000);
+    let hint = '', granted = false; try { hint = localStorage.getItem(GHINT_KEY) || ''; granted = localStorage.getItem(GCAL_GRANTED_KEY) === '1'; } catch (e) {}
+    const opts = { prompt: granted && !interactive ? '' : (granted ? '' : 'consent') };
+    if (hint) { opts.login_hint = hint; opts.hint = hint; }
+    try { calClient.requestAccessToken(opts); } catch (e) { flush(null); }
+  });
+}
+function gcalHex(str) { return Array.from(new TextEncoder().encode(String(str))).map(b => b.toString(16).padStart(2, '0')).join(''); }
+function gcalHash(str) {   // 事件内容的指纹：内容变了指纹就变，才知道要更新日历
+  let a = 0x811c9dc5, b = 5381; for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); a = Math.imul(a ^ c, 16777619) >>> 0; b = (Math.imul(b, 33) ^ c) >>> 0; }
+  return a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0') + '_' + str.length;
+}
+function gcalId(jobId, n) { return 'tp' + gcalHex(jobId) + 'v' + n; }   // Google 要求事件 id 只含 a-v 和 0-9；固定规则生成，两台设备不会建出重复的事件
+function gcalBody(c, j, dy) {
+  const q = j.quote || null, kind = q && q.removalOnly ? '除膜' : '贴膜', multi = dy.total > 1 ? ` · 第${dy.n}/${dy.total}天` : '';
+  const addr = [c.address, c.suburb].filter(Boolean).join(', ');
+  let tot = 0; try { if (q) tot = jobQuoteCalc(j, q).total; } catch (e) {}
+  const desc = [c.phone ? '电话：' + c.phone : '', String(j.title || '').split('\n')[0].trim() ? '工作：' + String(j.title).split('\n')[0].trim() : '', tot > 0 ? '报价（含 GST）：' + salesMoney(tot) : '', '状态：' + statusZh(normStatus(j.status || '')), '— 来自 TintPro（在 TintPro 里修改，这里会自动跟着变）'].filter(Boolean).join('\n');
+  const body = { summary: `${c.name || '客户'} · ${kind}${multi}`, location: addr, description: desc };
+  if (dy.time && /^\d\d:\d\d$/.test(dy.time)) {
+    const [h, m] = dy.time.split(':').map(Number), endMin = Math.min(h * 60 + m + GCAL_HOURS * 60, 23 * 60 + 59), eh = String(Math.floor(endMin / 60)).padStart(2, '0'), em = String(endMin % 60).padStart(2, '0');
+    body.start = { dateTime: `${dy.date}T${dy.time}:00`, timeZone: 'Pacific/Auckland', date: null };
+    body.end = { dateTime: `${dy.date}T${eh}:${em}:00`, timeZone: 'Pacific/Auckland', date: null };
+  } else {
+    body.start = { date: dy.date, dateTime: null, timeZone: null };
+    body.end = { date: isoAddDays(dy.date, 1), dateTime: null, timeZone: null };
+  }
+  const sig = [body.summary, body.location, body.description, body.start.date || body.start.dateTime, body.end.date || body.end.dateTime].join('|');
+  body.extendedProperties = { private: { tintpro: '1', sig: gcalHash(sig) } };
+  return body;
+}
+async function gcalDesired() {
+  const clients = await dbGetActiveClients(), today = todayISO(), out = {};
+  clients.forEach(c => (c.jobs || []).forEach(j => {
+    if (isLostStatus(j.status)) return;   // 拒绝、延后、未回应的，不放进日历
+    jobDays(j).forEach(dy => { if (dy.date >= today) out[gcalId(j.id, dy.n)] = gcalBody(c, j, dy); });
+  }));
+  return out;
+}
+function gcalSchedule() {
+  if (!gcalOn() || calNeedsAuth) return;
+  clearTimeout(calTimer); calTimer = setTimeout(() => gcalSyncNow(false), 6000);
+}
+async function gcalSyncNow(interactive) {
+  if (!gcalOn() && !interactive) return;
+  if (calSyncing) { calAgain = true; return; }
+  calSyncing = true;
+  try {
+    const tok = await gcalGetToken(!!interactive);
+    if (!tok) { calNeedsAuth = !interactive; gcalSetStatus('日历还没连上：请到“设置”里点“立即同步到 Google 日历”，并允许日历权限'); return; }
+    calNeedsAuth = false;
+    const H = { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, base = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
+    const want = await gcalDesired(), have = {};
+    let pt = '';
+    do {
+      const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+      const r = await fetch(`${base}?privateExtendedProperty=tintpro%3D1&timeMin=${encodeURIComponent(t0.toISOString())}&showDeleted=false&singleEvents=true&maxResults=2500${pt ? '&pageToken=' + encodeURIComponent(pt) : ''}`, { headers: H });
+      if (!r.ok) { const e = await r.json().catch(() => ({})), reason = e && e.error && e.error.errors && e.error.errors[0] && e.error.errors[0].reason; const err = new Error('list ' + r.status + ' ' + (reason || '')); err.status = r.status; err.reason = reason; throw err; }
+      const j = await r.json(); (j.items || []).forEach(ev => { have[ev.id] = ev; }); pt = j.nextPageToken || '';
+    } while (pt);
+    let created = 0, updated = 0, removed = 0, failed = 0;
+    for (const id of Object.keys(want)) {
+      const b = want[id], sig = b.extendedProperties.private.sig, ev = have[id];
+      try {
+        if (!ev) {
+          let r = await fetch(base, { method: 'POST', headers: H, body: JSON.stringify(Object.assign({ id }, b)) });
+          if (r.status === 409) r = await fetch(`${base}/${id}`, { method: 'PATCH', headers: H, body: JSON.stringify(Object.assign({ status: 'confirmed' }, b)) });   // 以前被删掉过的同名事件：恢复
+          if (r.ok) created++; else failed++;
+        } else if (!ev.extendedProperties || !ev.extendedProperties.private || ev.extendedProperties.private.sig !== sig) {
+          const r = await fetch(`${base}/${id}`, { method: 'PATCH', headers: H, body: JSON.stringify(b) });
+          if (r.ok) updated++; else failed++;
+        }
+      } catch (e) { failed++; }
+    }
+    for (const id of Object.keys(have)) {
+      if (want[id]) continue;
+      try { const r = await fetch(`${base}/${id}`, { method: 'DELETE', headers: H }); if (r.ok || r.status === 410) removed++; else failed++; } catch (e) { failed++; }
+    }
+    const nowT = new Date().toLocaleTimeString('en-NZ', { hour: '2-digit', minute: '2-digit' }), total = Object.keys(want).length;
+    gcalSetStatus(`上次同步 ${nowT}：日历里有 ${total} 个预约` + (created || updated || removed ? `（新增 ${created}、更新 ${updated}、删除 ${removed}）` : '') + (failed ? `，${failed} 个没成功，稍后会再试` : ''));
+    if (interactive) showToast('📅 已同步到 Google 日历');
+  } catch (e) {
+    console.error('gcal', e);
+    if (e && e.status === 401) { calToken = null; gcalSetStatus('日历登录过期，下次会自动重连'); }
+    else if (e && e.status === 403 && e.reason === 'accessNotConfigured') gcalSetStatus('Google Cloud 里还没启用 Google Calendar API（见说明第 1 步）');
+    else if (e && e.status === 403) { calToken = null; try { localStorage.removeItem(GCAL_GRANTED_KEY); } catch (x) {} gcalSetStatus('没有日历权限：请点“立即同步到 Google 日历”，并勾选允许日历'); }
+    else gcalSetStatus('日历同步出错，稍后会再试');
+    if (interactive) showToast('日历同步没成功，请看设置里的提示', true);
+  } finally {
+    calSyncing = false;
+    if (calAgain) { calAgain = false; gcalSchedule(); }
+  }
+}
+window.addEventListener('load', () => { setTimeout(() => { if (gcalOn()) gcalSchedule(); }, 6000); });
 
 const DB_NAME = 'NZTintDB_v12';
 const DB_VERSION = 1;
@@ -1571,7 +1697,7 @@ async function undoSync(t, ids) {
       cm.set(k, r); restore.push(r); done.push(it);
     });
     if (!done.length) { showToast('云端这些客户之后又被别的设备改过，没有撤回：' + skipped.join('、'), true); return; }
-    const body = JSON.stringify({ version: 'v14.33', updatedAt: new Date().toISOString(), clients: Array.from(cm.values()), deleted: del, settings: cloudSettings });
+    const body = JSON.stringify({ version: 'v14.34', updatedAt: new Date().toISOString(), clients: Array.from(cm.values()), deleted: del, settings: cloudSettings });
     const up = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fid.id}?uploadType=media`, { method: 'PATCH', headers: { ...auth, 'Content-Type': 'application/json' }, body });
     if (up.status === 401) { handleTokenExpired(); return; } if (!up.ok) throw new Error('upload ' + up.status);
     if (!(await dbPutRaw(restore))) throw new Error('写入本机数据失败');
@@ -1652,7 +1778,7 @@ async function syncToCloud(showAlert = false) {
     else if ((settingsOut.updatedAt || 0) > csUp) settingsCloudChanged = true;
 
     if (!fileId || m.cloudChanged || settingsCloudChanged) {
-      const fileContent = JSON.stringify({ version: 'v14.33', updatedAt: new Date().toISOString(), clients: m.merged, deleted: m.del, settings: settingsOut });
+      const fileContent = JSON.stringify({ version: 'v14.34', updatedAt: new Date().toISOString(), clients: m.merged, deleted: m.del, settings: settingsOut });
       let up;
       if (fileId) {
         up = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`, {
@@ -3425,7 +3551,7 @@ function openPriceSettings() {
     document.getElementById('prTargetLog').innerHTML = es.length ? '修改记录：' + es.map((e, i) => `<div>${i === 0 ? '开始 ' + formatDateNZ(e.date) : '改于 ' + formatDateNZ(e.date)} · ${salesMoney(e.amount)}</div>`).join('') : ''; }
   const p = priceSettings(), b = bizSettings();
   document.getElementById('prRes').value = p.res; document.getElementById('prCom').value = p.com; document.getElementById('prStrip').value = p.strip; document.getElementById('prMin').value = p.min;
-  document.getElementById('stAutoConn').checked = autoConnectOn();
+  document.getElementById('stAutoConn').checked = autoConnectOn(); gcalRefreshUi();
   Object.keys(BIZ_KEYS).forEach(k => { document.getElementById(BIZ_KEYS[k]).value = b[k]; });
   document.getElementById('priceModal').classList.remove('hidden');
 }
@@ -5585,7 +5711,7 @@ async function renderPrintableInvoice(opts = {}) {
 async function exportDataJSON() {   // v14.26：备份 = 客户 + 删除记录 + 设置 + 格式版本（用 Blob 下载，照片多也不容易失败）
   const clients = await dbGetAllClients();
   try { localStorage.setItem('tintpro_last_export', String(Date.now())); } catch(e) {}
-  const pkg = { format: 'tintpro-backup', formatVersion: 2, appVersion: 'v14.33', exportedAt: new Date().toISOString(), clients, deleted: loadTombstones(), settings: loadSettings() };
+  const pkg = { format: 'tintpro-backup', formatVersion: 2, appVersion: 'v14.34', exportedAt: new Date().toISOString(), clients, deleted: loadTombstones(), settings: loadSettings() };
   downloadBlob(new Blob([JSON.stringify(pkg, null, 2)], { type: 'application/json' }), `TintPro_Manager_Backup_${todayISO()}.json`);
 }
 
