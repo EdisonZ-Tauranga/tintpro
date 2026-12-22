@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="TintPro">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>TintPro Manager v14.34 Pro - Light & Salt / Bayview Edition</title>
+<title>TintPro Manager v14.35 Pro - Light & Salt / Bayview Edition</title>
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <script src="https://unpkg.com/lucide@1.61.0"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -101,7 +101,7 @@ body.cut-open #cutSheet { display: block; position: fixed; inset: 0; z-index: 99
       </div>
       <div class="min-w-0">
         <h1 class="text-sm md:text-base font-bold text-white flex items-center gap-1.5 md:gap-2 whitespace-nowrap">
-          TintPro<span class="hidden md:inline"> Manager</span> <span class="text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30 shrink-0">v14.34<span class="hidden md:inline"> Pro</span></span>
+          TintPro<span class="hidden md:inline"> Manager</span> <span class="text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30 shrink-0">v14.35<span class="hidden md:inline"> Pro</span></span>
         </h1>
         <p class="hidden md:block text-[11px] text-slate-400">Light and Salt Ltd t/a Bayview Window Tinting</p>
       </div>
@@ -1697,7 +1697,7 @@ async function undoSync(t, ids) {
       cm.set(k, r); restore.push(r); done.push(it);
     });
     if (!done.length) { showToast('云端这些客户之后又被别的设备改过，没有撤回：' + skipped.join('、'), true); return; }
-    const body = JSON.stringify({ version: 'v14.34', updatedAt: new Date().toISOString(), clients: Array.from(cm.values()), deleted: del, settings: cloudSettings });
+    const body = JSON.stringify({ version: 'v14.35', updatedAt: new Date().toISOString(), clients: Array.from(cm.values()), deleted: del, settings: cloudSettings });
     const up = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fid.id}?uploadType=media`, { method: 'PATCH', headers: { ...auth, 'Content-Type': 'application/json' }, body });
     if (up.status === 401) { handleTokenExpired(); return; } if (!up.ok) throw new Error('upload ' + up.status);
     if (!(await dbPutRaw(restore))) throw new Error('写入本机数据失败');
@@ -1778,7 +1778,7 @@ async function syncToCloud(showAlert = false) {
     else if ((settingsOut.updatedAt || 0) > csUp) settingsCloudChanged = true;
 
     if (!fileId || m.cloudChanged || settingsCloudChanged) {
-      const fileContent = JSON.stringify({ version: 'v14.34', updatedAt: new Date().toISOString(), clients: m.merged, deleted: m.del, settings: settingsOut });
+      const fileContent = JSON.stringify({ version: 'v14.35', updatedAt: new Date().toISOString(), clients: m.merged, deleted: m.del, settings: settingsOut });
       let up;
       if (fileId) {
         up = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`, {
@@ -3005,6 +3005,71 @@ function splitPrompt(j, zs) {
     };
   });
 }
+// ---- v14.35：已经开过发票的工作，把还没做的区域拆成新工作（分阶段施工：先做 A，收款；再做 C，另开发票）----
+function splitOutPrompt(j, zs) {
+  return new Promise(resolve => {
+    if (document.getElementById('splitOutModal')) return resolve(null);
+    const rooms = zoneRooms(j.panels, zs), fld = 'mt-1 w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-white';
+    const rows = zs.map(z => { const r = rooms.find(x => x.id === z.id) || {}; return `<label class="flex items-center gap-2 bg-slate-900 rounded-lg px-3 py-2"><input type="checkbox" data-zid="${escapeHtml(String(z.id))}" class="w-4 h-4 shrink-0"${z.active !== false ? ' checked' : ''}><span class="flex-1 text-white">${escapeHtml(z.name || '区域')}</span><span class="text-[11px] text-slate-400">${r.count || 0} 块 · ${fmtArea(r.weight || 0)} m²${z.active === false ? ' · 没勾施工' : ''}</span></label>`; }).join('');
+    const ov = document.createElement('div'); ov.id = 'splitOutModal'; ov.className = 'fixed inset-0 bg-slate-950/80 flex items-center justify-center p-4'; ov.style.zIndex = '200';
+    ov.innerHTML = `<div class="bg-slate-800 border border-slate-600 rounded-2xl p-4 w-full max-w-md space-y-3 text-sm text-slate-200 max-h-full overflow-y-auto">
+      <h3 class="text-base font-bold text-white">拆出新工作</h3>
+      <p class="text-xs text-slate-300">这个工作已经开过发票。勾选<b class="text-amber-300">还没做、还没收款</b>的区域，它们会连同玻璃尺寸和报价一起搬到一个新工作里，可以单独排日期、单独开发票。没勾的留在这个工作里，原来的发票不动。</p>
+      <div class="space-y-1.5">${rows}</div>
+      <div class="grid grid-cols-2 gap-2"><label class="block text-xs text-slate-400">新工作的施工日期（可以先空着）<input id="soDate" type="date" class="${fld}"></label><label class="block text-xs text-slate-400">开始时间（可空）<input id="soTime" type="time" class="${fld}"></label></div>
+      <div class="flex justify-end gap-2 pt-1"><button type="button" id="soCancel" class="px-3 py-2 rounded-lg bg-slate-600 text-white text-xs">取消</button><button type="button" id="soOk" class="px-3 py-2 rounded-lg bg-amber-600 text-white text-xs font-bold">拆出新工作</button></div></div>`;
+    document.body.appendChild(ov);
+    const close = (v) => { ov.remove(); resolve(v); };
+    ov.querySelector('#soCancel').onclick = () => close(null);
+    ov.querySelector('#soOk').onclick = () => {
+      const ids = Array.from(ov.querySelectorAll('input[data-zid]:checked')).map(x => x.dataset.zid);
+      if (!ids.length) { alert('请至少勾选一个要拆出去的区域'); return; }
+      if (ids.length >= zs.length) { alert('至少要留一个区域在原来的工作里（已经做完、开过发票的那个）'); return; }
+      close({ ids, date: ov.querySelector('#soDate').value || '', time: ov.querySelector('#soTime').value || '' });
+    };
+  });
+}
+function splitOutJob(c, j, plan) {
+  const zs = j.zones, ids = new Set(plan.ids.map(String)), mv = zs.filter(z => ids.has(String(z.id))), keep = zs.filter(z => !ids.has(String(z.id)));
+  const mvIds = new Set(mv.map(z => String(z.id))), isMv = (p) => mvIds.has(String(panelZoneId(p, zs))), oldPanels = j.panels || [], q0 = j.quote, oldSig = q0 ? panelsSig(oldPanels, zs) : '';
+  const keepZones = keep.map(z => Object.assign({}, z)); if (!keepZones.some(z => z.active !== false)) keepZones.forEach(z => { z.active = true; });   // 留下的区域是已经做完的，要算在原工作里
+  const mvZones = mv.map(z => ({ id: z.id, name: z.name, active: z.active !== false })); if (!mvZones.some(z => z.active)) mvZones.forEach(z => { z.active = true; });
+  const nj = {
+    id: 'job_' + Date.now() + Math.random().toString(36).slice(2, 5), title: remainingTitle(j.title), date: plan.date || '', time: plan.date ? (plan.time || '') : '',
+    quoteDate: j.quoteDate || (q0 && q0.date) || todayISO(), createdAt: Date.now(), price: 0, status: plan.date ? 'Scheduled 已预约' : 'Quote 报价中', invoice: null,
+    panels: oldPanels.filter(isMv).map(p => Object.assign({}, p, { id: newPanelId() })), zones: mvZones, splitFrom: j.id
+  };
+  const kz = (k) => String(k).split('|')[0];
+  if (q0) {
+    const nq = JSON.parse(JSON.stringify(q0)); delete nq.number; delete nq.snapshot; delete nq.sig;
+    nq.overrides = {}; Object.keys(q0.overrides || {}).forEach(k => { if (mvIds.has(kz(k))) nq.overrides[k] = q0.overrides[k]; });
+    nj.quote = nq; const cn = jobQuoteCalc(nj, nq); nq.subtotal = cn.subtotal; nq.gst = cn.gst; nq.total = cn.total; nj.price = cn.subtotal;
+  }
+  j.panels = oldPanels.filter(p => !isMv(p)); j.zones = keepZones;
+  if (q0) {
+    Object.keys(q0.overrides || {}).forEach(k => { if (mvIds.has(kz(k))) delete q0.overrides[k]; });
+    if (q0.sig && q0.sig === oldSig) q0.sig = panelsSig(j.panels, j.zones);
+    const cc = jobQuoteCalc(j, q0); q0.subtotal = cc.subtotal; q0.gst = cc.gst; q0.total = cc.total; j.price = cc.subtotal;
+  }
+  c.jobs.splice(c.jobs.indexOf(j) + 1, 0, nj);
+  return { nj, names: mv.map(z => z.name).join('、') };
+}
+async function splitOutZones(jobId) {
+  const cid = document.getElementById('editingClientId').value; if (!cid) return;
+  await saveClientModal();   // 先保存弹窗里的改动，拆分要基于已保存的数据
+  if (!document.getElementById('clientModal').classList.contains('hidden')) return;
+  const c = (await dbGetAllClients()).find(x => String(x.id) === String(cid)), j = c && (c.jobs || []).find(x => x.id === jobId);
+  const back = () => openClientModal(cid);
+  if (!j || !jobZones(j) || j.zones.length < 2) { showToast('这个工作没有可拆的区域', true); return back(); }
+  if (j.quote && j.quote.basis === 'fixed') { alert('这个工作的报价是一口价，没法按区域拆。请先把报价改成“按玻璃面积”，再拆。'); return back(); }
+  const plan = await splitOutPrompt(j, j.zones); if (!plan) return back();
+  const r = splitOutJob(c, j, plan);
+  c.status = deriveClientStatus(c.jobs); c.updatedAt = Date.now();
+  if (!(await dbSaveClient(c))) { showToast('保存失败，请先 Export 备份', true); return back(); }
+  refreshAllLists(); renderCalendar(); if (accessToken) syncToCloud(false);
+  showToast(`✅ 已把 ${r.names} 拆到新工作${plan.date ? '，已排到 ' + formatDateNZ(plan.date) : '，记得设施工日期'}`);
+  back();
+}
 function splitJob(c, j, plan) {
   const zs = j.zones, act = zs.filter(z => z.active !== false), off = zs.filter(z => z.active === false), offIds = new Set(off.map(z => z.id));
   const isOff = (p) => offIds.has(panelZoneId(p, zs)), oldPanels = j.panels || [], q0 = j.quote, oldSig = q0 ? panelsSig(oldPanels, zs) : '';
@@ -3189,7 +3254,7 @@ function panelsHtml(job) {
       </div>${fold ? '' : mine.map(p => panelRowHtml(job, p, zs)).join('')}${one ? erHtml(job) : ''}</div>`;
   };
   const body = cur === '*' ? zs.map(z => block(z, false)).join('') : block(zs.find(z => z.id === cur), true);
-  return `<div class="space-y-1 pt-1"><div class="flex flex-wrap justify-between items-center gap-1"><label class="text-[10px] text-slate-400">玻璃尺寸（按区域）· ${total}</label><button type="button" onclick="openOptimizerForJob('${job.id}')" class="px-2 py-0.5 bg-indigo-600 text-white text-[11px] rounded">✂️ 裁膜排版</button></div>${tabs}${addBox}${body}</div>`;
+  return `<div class="space-y-1 pt-1"><div class="flex flex-wrap justify-between items-center gap-1"><label class="text-[10px] text-slate-400">玻璃尺寸（按区域）· ${total}</label><span class="flex gap-1">${job.invoice && zs.length >= 2 ? `<button type="button" onclick="splitOutZones('${job.id}')" class="px-2 py-0.5 bg-amber-600 text-white text-[11px] rounded">🔀 拆出新工作</button>` : ''}<button type="button" onclick="openOptimizerForJob('${job.id}')" class="px-2 py-0.5 bg-indigo-600 text-white text-[11px] rounded">✂️ 裁膜排版</button></span></div>${tabs}${addBox}${body}</div>`;
 }
 function modalJob(jobId) { return currentClientJobs.find(x => x.id === jobId); }
 function addPanel(jobId, zid) {
@@ -5711,7 +5776,7 @@ async function renderPrintableInvoice(opts = {}) {
 async function exportDataJSON() {   // v14.26：备份 = 客户 + 删除记录 + 设置 + 格式版本（用 Blob 下载，照片多也不容易失败）
   const clients = await dbGetAllClients();
   try { localStorage.setItem('tintpro_last_export', String(Date.now())); } catch(e) {}
-  const pkg = { format: 'tintpro-backup', formatVersion: 2, appVersion: 'v14.34', exportedAt: new Date().toISOString(), clients, deleted: loadTombstones(), settings: loadSettings() };
+  const pkg = { format: 'tintpro-backup', formatVersion: 2, appVersion: 'v14.35', exportedAt: new Date().toISOString(), clients, deleted: loadTombstones(), settings: loadSettings() };
   downloadBlob(new Blob([JSON.stringify(pkg, null, 2)], { type: 'application/json' }), `TintPro_Manager_Backup_${todayISO()}.json`);
 }
 
