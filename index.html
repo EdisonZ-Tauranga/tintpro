@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="TintPro">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>TintPro Manager v14.32 Pro - Light & Salt / Bayview Edition</title>
+<title>TintPro Manager v14.33 Pro - Light & Salt / Bayview Edition</title>
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <script src="https://unpkg.com/lucide@1.61.0"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -101,7 +101,7 @@ body.cut-open #cutSheet { display: block; position: fixed; inset: 0; z-index: 99
       </div>
       <div class="min-w-0">
         <h1 class="text-sm md:text-base font-bold text-white flex items-center gap-1.5 md:gap-2 whitespace-nowrap">
-          TintPro<span class="hidden md:inline"> Manager</span> <span class="text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30 shrink-0">v14.32<span class="hidden md:inline"> Pro</span></span>
+          TintPro<span class="hidden md:inline"> Manager</span> <span class="text-[10px] md:text-xs px-1.5 md:px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30 shrink-0">v14.33<span class="hidden md:inline"> Pro</span></span>
         </h1>
         <p class="hidden md:block text-[11px] text-slate-400">Light and Salt Ltd t/a Bayview Window Tinting</p>
       </div>
@@ -302,7 +302,8 @@ body.cut-open #cutSheet { display: block; position: fixed; inset: 0; z-index: 99
             <div><label id="oqRateLabel" class="text-slate-400 block mb-1 whitespace-nowrap">单价 $/m²</label><input id="oqRate" type="number" step="0.01" oninput="oqChanged()" class="w-full min-w-0 h-10 bg-slate-800 border border-slate-700 rounded-lg px-2 text-white font-mono"></div>
             <div><label class="text-slate-400 block mb-1 whitespace-nowrap">类型</label><select id="oqType" onchange="oqTypeChanged()" class="min-w-0 w-full h-10 bg-slate-800 border border-slate-700 rounded-lg px-2 text-white"><option value="">未选择</option><option value="res">住宅</option><option value="com">商业</option></select></div>
           </div>
-          <div class="flex items-center gap-2"><label class="text-slate-400 whitespace-nowrap text-xs">膜</label><select id="oqFilm" onchange="oqFilmChanged()" class="min-w-0 flex-1 h-10 bg-slate-800 border border-slate-700 rounded-lg px-2 text-white"></select></div>
+          <label id="oqRemovalRow" class="flex items-center gap-2 text-xs text-indigo-200 bg-indigo-500/10 border border-indigo-500/30 rounded-lg px-2 py-2"><input id="oqRemoval" type="checkbox" class="w-5 h-5 shrink-0" onchange="oqRemovalToggled()"><span>只除膜，不贴新膜（按“除旧膜单价”和面积算）</span></label>
+          <div id="oqFilmRow" class="flex items-center gap-2"><label class="text-slate-400 whitespace-nowrap text-xs">膜</label><select id="oqFilm" onchange="oqFilmChanged()" class="min-w-0 flex-1 h-10 bg-slate-800 border border-slate-700 rounded-lg px-2 text-white"></select></div>
           <div id="oqFilmHint" class="text-[11px] leading-relaxed"></div>
           <p class="text-[11px] text-slate-500 -mt-1">单价、一口价都不含 GST；含税合计看上方。</p>
           <div class="bg-slate-800/60 border border-slate-700 rounded-xl p-3 space-y-1"><label class="text-slate-300 text-xs block">客人要的含税总价 $（填了就以它为准，上门费和其他费用已包含在内；清空 = 恢复自动计算）</label><input id="oqTarget" type="number" step="0.01" inputmode="decimal" placeholder="例如 598.00" oninput="oqChanged()" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white font-mono"></div>
@@ -1570,7 +1571,7 @@ async function undoSync(t, ids) {
       cm.set(k, r); restore.push(r); done.push(it);
     });
     if (!done.length) { showToast('云端这些客户之后又被别的设备改过，没有撤回：' + skipped.join('、'), true); return; }
-    const body = JSON.stringify({ version: 'v14.32', updatedAt: new Date().toISOString(), clients: Array.from(cm.values()), deleted: del, settings: cloudSettings });
+    const body = JSON.stringify({ version: 'v14.33', updatedAt: new Date().toISOString(), clients: Array.from(cm.values()), deleted: del, settings: cloudSettings });
     const up = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fid.id}?uploadType=media`, { method: 'PATCH', headers: { ...auth, 'Content-Type': 'application/json' }, body });
     if (up.status === 401) { handleTokenExpired(); return; } if (!up.ok) throw new Error('upload ' + up.status);
     if (!(await dbPutRaw(restore))) throw new Error('写入本机数据失败');
@@ -1651,7 +1652,7 @@ async function syncToCloud(showAlert = false) {
     else if ((settingsOut.updatedAt || 0) > csUp) settingsCloudChanged = true;
 
     if (!fileId || m.cloudChanged || settingsCloudChanged) {
-      const fileContent = JSON.stringify({ version: 'v14.32', updatedAt: new Date().toISOString(), clients: m.merged, deleted: m.del, settings: settingsOut });
+      const fileContent = JSON.stringify({ version: 'v14.33', updatedAt: new Date().toISOString(), clients: m.merged, deleted: m.del, settings: settingsOut });
       let up;
       if (fileId) {
         up = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`, {
@@ -3225,7 +3226,7 @@ async function saveOptToJob() {
   if (!j) { setOptState('保存失败：找不到该工作'); return; }
   j.panels = panels; if (optZones) j.zones = JSON.parse(JSON.stringify(optZones));
   { const mv = parseFloat(document.getElementById('optMargin').value); j.margin = isNaN(mv) ? 10 : Math.max(0, mv); }   // v14.8：留边余量跟着这个工作走
-  if (jobZones(j) && j.quote && Number(j.quote.rate) > 0 && j.quote.basis !== 'film') { const cc = jobQuoteCalc(j); j.quote.subtotal = cc.subtotal; j.quote.gst = cc.gst; j.quote.total = cc.total; j.price = cc.subtotal; }
+  if (jobZones(j) && j.quote && quoteHasPrice(j.quote) && (j.quote.removalOnly || j.quote.basis !== 'film')) { const cc = jobQuoteCalc(j); j.quote.subtotal = cc.subtotal; j.quote.gst = cc.gst; j.quote.total = cc.total; j.price = cc.subtotal; }
   c.updatedAt = Date.now();
   if (await dbSaveClient(c)) { setOptState('✅ 已保存 ' + new Date().toTimeString().slice(0, 5)); renderJobsList(); if (accessToken) syncToCloud(false); }
   else setOptState('❌ 保存失败，请先 Export 备份');
@@ -3597,10 +3598,13 @@ function allocate(total, refs, unit) {   // 按参考金额的比例把总价拆
   if (Math.abs(diff) > 0.004) { let bi = 0; refs.forEach((x, i) => { if (x > refs[bi]) bi = i; }); out[bi] = r2(out[bi] + diff); }
   return out;
 }
+function quoteHasPrice(q) { return !!q && (q.removalOnly ? stripRateOf(q) > 0 : Number(q.rate) > 0); }   // v14.33：只除膜的报价看“除旧膜单价”，不看贴膜单价
 function quoteCalc(q, panels, areas, zones) {
+  if (q && q.removalOnly) { q = Object.assign({}, q, { rate: 0, basis: 'glass', zoneFilm: {} }); panels = (panels || []).map(p => Object.assign({}, p, { strip: true })); }   // v14.33：只除膜——所有玻璃都按除膜算，不出现贴膜的行和金额
   const rate = Number(q.rate) || 0, zoneFilmMap = q.zoneFilm || {}, filmMissing = [], rateOf = (r) => { const fid = zoneFilmMap[r.key]; if (!fid) return rate; const p = filmPrice(fid, q.jobType); if (p > 0) return p; const nm = filmName(fid); if (nm && !filmMissing.includes(nm)) filmMissing.push(nm); return rate; }, fixed = q.basis === 'fixed', zoneMode = Array.isArray(zones) && zones.length > 0;
   const mode = areaModeOf(q), legacy = mode === 'legacy', tot = !!TOT_MODES[mode], sRate = stripRateOf(q), pr = priceSettings();
   const all = zoneMode ? zoneRooms(panels, zones) : quoteRooms(panels);
+  if (q.removalOnly && !zoneMode) all.forEach(r => { r.stripCount = r.count; r.stripWeight = r.weight; });   // v14.33：没分区域的旧工作，只除膜时整间都算除膜
   const rooms = all.filter(r => r.active !== false), inactive = all.filter(r => r.active === false);
   const step = legacy && [1, 5, 10].includes(Number(q.round)) ? Number(q.round) : 0, toStep = (x) => step ? r2(Math.round(x / step + 1e-9) * step) : r2(x);   // 旧报价的“区域金额取整”
   const ra = (x) => { if (!(x > 0)) return 0; if (tot) return totRound(x, mode); if (mode === 'floor') return Math.max(1, Math.floor(x + 1e-9)); if (mode === 'round') return Math.max(1, Math.round(x + 1e-9)); return r2(x); };   // 面积取整；有玻璃但取整后是 0 的按 1 m² 算
@@ -3641,6 +3645,7 @@ function quoteCalc(q, panels, areas, zones) {
     const v = { name: 'Window film supply and installation', key: 'virtual', count: 0, weight: 0, stripCount: 0, stripWeight: 0, items: [], other: 0, stripItems: [], stripOther: 0, filmArea: 0, stripArea: 0, virtual: true, lines: [] };
     v.lines.push(mk(v, 'film', base)); rooms.push(v);
   }
+  if (q.removalOnly) all.forEach(r => { r.lines = r.lines.filter(l => l.kind === 'strip'); });
   rooms.forEach(r => { const f = r.lines.find(l => l.kind === 'film'); r.auto = f ? f.auto : 0; r.manual = !!(f && f.manual); r.amount = r2(r.lines.reduce((a, l) => a + l.amount, 0)); });
   let targetInfo = null; const tg = Number(q.targetGross) > 0 ? r2(q.targetGross) : 0;   // v14.10：客人要的含税总价（上门费、其他费用已包含在内）
   if (tg > 0) {
@@ -3669,7 +3674,7 @@ function quoteCalc(q, panels, areas, zones) {
   }
   const rateSet = new Set(pool.map(r => r.rate !== undefined ? r.rate : rate)), pickedRates = new Set(pool.filter(r => zoneFilmMap[r.key]).map(r => rateOf(r)));
   const mixedRates = !fixed && !legacy && q.basis !== 'film' && rateSet.size > 1, mixedIgnored = (fixed || q.basis === 'film') && [...pickedRates].some(x => x !== rate);
-  return { rooms, inactive, partial: fixed && inactive.length > 0, base, basisArea, fixed, step, mode, tot, targetInfo, mixedRates, mixedIgnored, filmMissing, ref, refRate: ur, refFilm: q.unitBasis === 'film', callout, extra, roomsSum, filmSum, stripSum, stripAuto, stripBilled, stripActual, filmActual, stripRate: sRate, subtotal, gst, total: r2(subtotal + gst) };
+  return { removalOnly: !!q.removalOnly, rooms, inactive, partial: fixed && inactive.length > 0, base, basisArea, fixed, step, mode, tot, targetInfo, mixedRates, mixedIgnored, filmMissing, ref, refRate: ur, refFilm: q.unitBasis === 'film', callout, extra, roomsSum, filmSum, stripSum, stripAuto, stripBilled, stripActual, filmActual, stripRate: sRate, subtotal, gst, total: r2(subtotal + gst) };
 }
 function jobAreas(job) {
   const sn = (job.quote && job.quote.snapshot) || {};
@@ -3684,7 +3689,7 @@ function refreshQuoteDom(job, c) {
   const pi = document.querySelector(`input[oninput^="updateJobField('${job.id}', 'price'"]`); if (pi) pi.value = c.subtotal || '';
 }
 function syncJobQuote(job) {   // 区域/尺寸变动后，同步这条工作已保存的报价金额（只用于分区域的工作）
-  if (!job || !job.quote || !jobZones(job) || !(Number(job.quote.rate) > 0)) return;
+  if (!job || !job.quote || !jobZones(job) || !quoteHasPrice(job.quote)) return;
   const c = jobQuoteCalc(job), q = job.quote; q.subtotal = c.subtotal; q.gst = c.gst; q.total = c.total; job.price = c.subtotal;
   refreshQuoteDom(job, c);
 }
@@ -3695,7 +3700,7 @@ function oqRead() {
   const v = (id) => document.getElementById(id).value;
   if (!optQuote) optQuote = newQuote();
   const q = optQuote; q.basis = v('oqBasis'); q.rate = v('oqRate'); q.callout = Number(v('oqCallout')) || 0; q.extra = Number(v('oqExtra')) || 0; q.extraLabel = String(v('oqExtraLabel') || '').trim(); q.targetGross = Number(v('oqTarget')) > 0 ? r2(Number(v('oqTarget'))) : 0;
-  q.stripRate = Number(v('oqStripRate')) || 0; q.jobType = v('oqType'); q.film = v('oqFilm'); q.lblFilm = v('oqLblFilm'); q.lblStrip = v('oqLblStrip');
+  q.stripRate = Number(v('oqStripRate')) || 0; q.jobType = v('oqType'); q.film = v('oqFilm'); q.lblFilm = v('oqLblFilm'); q.lblStrip = v('oqLblStrip'); q.removalOnly = !!(document.getElementById('oqRemoval') || {}).checked;
   const ar = v('oqAreaRound'); if (ar === 'legacy') delete q.areaRound; else if (ar) q.areaRound = ar;
   q.display = v('oqDisplay'); const vd = Math.max(1, parseInt(v('oqValid'), 10) || (q.validUnit === 'work' ? 10 : 30));
   if (vd !== q.validDays) { const byUser = q.validDays !== undefined; q.validDays = vd; if (byUser && !q.validUnit) q.validUnit = 'work'; if (q.termsAuto) { q.terms = QUOTE_TERMS(vd, q.validUnit); document.getElementById('oqTerms').value = q.terms; } }   // 旧报价（按日历天）一改有效期，就转成按工作日
@@ -3708,7 +3713,7 @@ function oqFillFilmOptions(sel) {
 }
 function oqWrite() {
   const q = optQuote, set = (id, v) => { document.getElementById(id).value = v; };
-  oqFillFilmOptions(q.film);
+  oqFillFilmOptions(q.film); { const rm = document.getElementById('oqRemoval'); if (rm) rm.checked = !!q.removalOnly; }
   set('oqBasis', q.basis); set('oqRate', q.rate === undefined ? '' : q.rate); set('oqCallout', q.callout || ''); set('oqExtra', q.extra || ''); set('oqExtraLabel', q.extraLabel || ''); set('oqNumber', q.number || ''); set('oqTarget', q.targetGross || '');
   set('oqType', q.jobType || ''); set('oqStripRate', stripRateOf(q)); set('oqLblFilm', q.lblFilm || LBL_FILM); set('oqLblStrip', q.lblStrip || LBL_STRIP);
   document.getElementById('oqAreaRound').innerHTML = areaRoundOptions(q);
@@ -3727,6 +3732,10 @@ function oqLoadFromJob(job) {
   const st = document.getElementById('oqState'); if (st) st.textContent = job.quote && job.quote.number ? `已关联：${job.quote.number}` : '已关联：保存后写入该工作';
 }
 function oqSyncLabels() { const l = document.getElementById('oqRateLabel'); if (l) l.textContent = optQuote && optQuote.basis === 'fixed' ? '一口价 $' : '单价 $/m²'; }
+function oqRemovalToggled() {   // 勾上“只除膜”：展开“更多报价设置”，让你填除旧膜单价
+  if (document.getElementById('oqRemoval').checked) { const mo = document.getElementById('oqMore'); if (mo && mo.classList.contains('hidden')) oqToggleMore(); }
+  oqChanged();
+}
 function oqChanged() {
   const selB = (document.getElementById('oqBasis') || {}).value;
   if (optQuote && selB && selB !== (optQuote.basis || 'glass')) {   // 切换了计价依据
@@ -3795,9 +3804,11 @@ function renderOptQuote(keepRows) {
     };
     document.getElementById('oqRooms').innerHTML = optQuote.display === 'total' ? '<p class="text-[11px] text-slate-500">只显示总价模式：报价单上不分项。</p>' : (c.rooms.map(r => r.lines.map(l => lineRow(r, l)).join('')).join('') || '<p class="text-[11px] text-slate-500">先在上方输入玻璃尺寸</p>');
   }
+  { const fr = document.getElementById('oqFilmRow'); if (fr) fr.classList.toggle('hidden', !!optQuote.removalOnly); const rmc = document.getElementById('oqRemoval'); if (rmc) rmc.checked = !!optQuote.removalOnly; }
   { const fh = document.getElementById('oqFilmHint'), hs = [];
     if (fh) {
-      if (!optQuote.film && optQuote.basis !== 'fixed') hs.push('<span class="text-amber-300">⚠️ 还没选膜：请在上面选一款膜，单价会自动变成这款膜的价格（也可以不选，手动填单价）</span>');
+      if (optQuote.removalOnly) hs.push('<span class="text-indigo-300">只除膜：所有玻璃都按除旧膜算，单价在“更多报价设置”里的“除旧膜 $/m²”；上面的计价依据、单价、膜这次都不用管。裁膜排版不用做。</span>');
+      else if (!optQuote.film && optQuote.basis !== 'fixed') hs.push('<span class="text-amber-300">⚠️ 还没选膜：请在上面选一款膜，单价会自动变成这款膜的价格（也可以不选，手动填单价）</span>');
       if (c.mixedRates) hs.push('<span class="text-sky-300">这张报价用了几种不同单价的膜：每种单价的面积各自取整一次，再乘各自的单价</span>');
       if (c.mixedIgnored) hs.push('<span class="text-amber-300">⚠️ “膜面积”和“一口价”只用上面的单价，不同区域选的膜不会改价格</span>');
       if (c.filmMissing && c.filmMissing.length) hs.push(`<span class="text-amber-300">⚠️ ${escapeHtml(c.filmMissing.join('、'))} 在这个类型下还没有价格，用到它的区域暂按上面的单价算，请手动改或到设置里补价格</span>`);
@@ -3805,24 +3816,24 @@ function renderOptQuote(keepRows) {
     } }
   // 总价放在最上面
   document.getElementById('oqTotalBig').textContent = money2(c.total);
-  document.getElementById('oqTotalSub').textContent = `不含GST ${money2(c.subtotal)} + GST ${money2(c.gst)}` + (c.stripSum > 0 ? `　（贴膜 ${money2(c.filmSum)} · 除膜 ${money2(c.stripSum)}` + (c.callout ? ` · 上门费 ${money2(c.callout)}` : '') + (c.extra ? ` · 其他 ${money2(c.extra)}` : '') + '）' : (c.callout || c.extra ? `　（含${c.callout ? ' 上门费 ' + money2(c.callout) : ''}${c.extra ? ' 其他 ' + money2(c.extra) : ''}）` : ''));
+  document.getElementById('oqTotalSub').textContent = `不含GST ${money2(c.subtotal)} + GST ${money2(c.gst)}` + (c.stripSum > 0 && !c.removalOnly ? `　（贴膜 ${money2(c.filmSum)} · 除膜 ${money2(c.stripSum)}` + (c.callout ? ` · 上门费 ${money2(c.callout)}` : '') + (c.extra ? ` · 其他 ${money2(c.extra)}` : '') + '）' : (c.callout || c.extra ? `　（含${c.callout ? ' 上门费 ' + money2(c.callout) : ''}${c.extra ? ' 其他 ' + money2(c.extra) : ''}）` : ''));
   const wEl = document.getElementById('oqWarn');
   if (manual.length) { wEl.classList.remove('hidden'); wEl.innerHTML = `⚠️ 有 ${manual.length} 项金额是手动填写的，不会跟着单价和尺寸变化。<button type="button" onclick="oqResetAll()" class="ml-1 px-2 py-1 rounded-lg bg-amber-600 text-white font-bold">金额恢复自动计算</button>`; } else wEl.classList.add('hidden');
   const baseName = optQuote.basis === 'film' ? '消耗膜面积' : '玻璃净面积';
   const roundNote = (act, per) => rounded ? `（实际 ${act.toFixed(2)} m²，${per ? '各区域分别' : ''}${modeName}）` : (c.tot && act > 0 ? `（实际 ${act.toFixed(2)} m²，整体${TOT_NAMES[c.mode]}）` : '');
-  const sumHead = c.fixed ? `一口价 <b>${money2(c.base)}</b>` + (d.glassArea > 0 && c.base > 0 ? `（折合玻璃净面积约 ${money2(c.base / d.glassArea)}/m²）` : '') + (c.stripSum > 0 ? `<br>其中除旧膜约 ${money2(c.stripSum)}（按面积比例分摊）` : '')
+  const sumHead = c.removalOnly ? `只除膜：除旧膜 ${fmtArea(c.stripBilled)} m²${roundNote(c.stripActual, true)} × ${money2(c.stripRate)} = <b>${money2(c.stripAuto)}</b>` : c.fixed ? `一口价 <b>${money2(c.base)}</b>` + (d.glassArea > 0 && c.base > 0 ? `（折合玻璃净面积约 ${money2(c.base / d.glassArea)}/m²）` : '') + (c.stripSum > 0 ? `<br>其中除旧膜约 ${money2(c.stripSum)}（按面积比例分摊）` : '')
     : `${baseName} ${fmtArea(c.basisArea)} m²${roundNote(c.filmActual, optQuote.basis !== 'film')} × ${money2(optQuote.rate)} = <b>${money2(c.base)}</b>` + (c.step ? `（各区域取整到 $${c.step}）` : '') + (c.stripBilled > 0 ? `<br>除旧膜 ${fmtArea(c.stripBilled)} m²${roundNote(c.stripActual, true)} × ${money2(c.stripRate)} = <b>${money2(c.stripAuto)}</b>` : '');
   document.getElementById('oqSummary').innerHTML = sumHead + (c.targetInfo ? (c.targetInfo.failed ? '<br><span class="text-amber-300">⚠️ 含税总价没法套用：先填好尺寸和单价，并且总价要大于上门费和其他费用</span>' : `<br><span class="text-emerald-300">已按客人要的含税总价 ${money2(c.targetInfo.target)} 倒推：不含GST ${money2(c.targetInfo.subtotal)}，各区域金额已按比例调整</span>` + (c.targetInfo.exact ? '' : `<br><span class="text-amber-300">⚠️ 因为 GST 按分取整，这个总价凑不出来，实际合计差 ${money2(Math.abs(c.targetInfo.off))}</span>`)) : '') + (c.partial ? '<br><span class="text-amber-300">⚠️ 一口价是全部区域的价格；只做已勾选的部分需要重新定价，出发票前会提示你填金额</span>' : '') + (c.subtotal > 0 && c.subtotal < minAmountOf(optQuote) ? `<br><span class="text-amber-300">⚠️ 不含GST合计 ${money2(c.subtotal)}，低于每次上门最低收费 ${money2(minAmountOf(optQuote))}。只做这部分的话，请手动把金额改到最低收费</span>` : '');
   const rate = Number(optQuote.rate) || 0, filmCost = d.L / 1000 * (parseFloat(document.getElementById('optCostPerM').value) || 0), rev = c.subtotal - c.stripSum, profit = rev - filmCost;
   const calcAs = (b) => quoteCalc(Object.assign({}, optQuote, { basis: b, overrides: {} }), panels, areas, optZones).subtotal;
   const profTxt = `膜成本约 ${money2(filmCost)}，${c.stripSum > 0 ? '贴膜部分（不含除膜收入）' : '本报价'}预计毛利 ${money2(profit)}（${rev > 0 ? (profit / rev * 100).toFixed(0) : 0}%）`;
   const refTxt = c.ref > 0 ? `按${c.refFilm ? '膜' : '玻璃'}面积算 ${money2(c.ref)}（单价 ${money2(c.refRate)}）· 一口价 ${money2(c.base)} · ${c.ref >= c.base ? '让价' : '高出'} ${money2(Math.abs(c.ref - c.base))}（${(Math.abs(c.ref - c.base) / c.ref * 100).toFixed(1)}%）` : `一口价（不含GST）${money2(c.subtotal)}`;
-  document.getElementById('oqCompare').textContent = rate > 0 ? (c.fixed ? `${refTxt}　｜　${profTxt}` : `对比（不含GST，含除膜/上门费/其他）：按玻璃面积 ${money2(calcAs('glass'))} · 按膜面积 ${money2(calcAs('film'))}　｜　${profTxt}`) : '填写单价（或一口价总价）后显示对比和预计毛利';
+  document.getElementById('oqCompare').textContent = c.removalOnly ? '只除膜：没有膜成本，不用裁膜' : rate > 0 ? (c.fixed ? `${refTxt}　｜　${profTxt}` : `对比（不含GST，含除膜/上门费/其他）：按玻璃面积 ${money2(calcAs('glass'))} · 按膜面积 ${money2(calcAs('film'))}　｜　${profTxt}`) : '填写单价（或一口价总价）后显示对比和预计毛利';
 }
 async function saveOptQuote(silent) {
   if (!optLinked) { showToast('请先在上方选择"关联客户 / 工作"再保存', true); return false; }
   oqRead();
-  if (!(Number(optQuote.rate) > 0)) { showToast(optQuote.basis === 'fixed' ? '请先填写一口价总价' : '请先填写每平方米单价', true); return false; }
+  if (!quoteHasPrice(optQuote)) { showToast(optQuote.removalOnly ? '请先填写除旧膜单价（更多报价设置里）' : optQuote.basis === 'fixed' ? '请先填写一口价总价' : '请先填写每平方米单价', true); return false; }
   const d = currentRenderData, panels = optCollectPanels(), calc = quoteCalc(optQuote, panels, { glassArea: d.glassArea, filmArea: d.filmArea }, optZones);
   const c = (await dbGetAllClients()).find(x => String(x.id) === String(optLinked.clientId));
   const j = c && (c.jobs || []).find(x => x.id === optLinked.jobId);
@@ -3867,6 +3878,7 @@ function quoteHtml(job) {
   const more = QUOTE_MORE[job.id] !== undefined ? QUOTE_MORE[job.id] : !!(Number(q.callout) || Number(q.extra));   // 有上门费/其他费时自动展开，免得总价看着对不上
   const inp = (f, v, ph) => `<input type="number" step="0.01" value="${v === 0 || v === undefined ? '' : v}" placeholder="${ph}" oninput="updateJobQuote('${job.id}','${f}',this.value)" class="min-w-0 bg-slate-800 border border-slate-700 rounded p-1.5 text-xs text-white font-mono">`;
   return `<div class="space-y-1 pt-1 border-t border-slate-700/60"><label class="text-[10px] text-slate-400">💲 报价${q.number ? ' · ' + q.number : ''}</label>
+    <label class="flex items-center gap-2 text-[11px] text-indigo-200 bg-indigo-500/10 border border-indigo-500/30 rounded-lg px-2 py-1.5"><input type="checkbox" class="w-4 h-4 shrink-0"${q.removalOnly ? ' checked' : ''} onchange="updateJobQuote('${job.id}','removalOnly',this.checked)"><span>只除膜，不贴新膜（按下面“除旧膜 $/m²”和面积算）</span></label>
     <div class="grid grid-cols-3 gap-1 items-end"><select onchange="updateJobQuote('${job.id}','basis',this.value)" class="min-w-0 bg-slate-800 border border-slate-700 rounded p-1 text-xs text-white"><option value="glass"${q.basis !== 'film' && q.basis !== 'fixed' ? ' selected' : ''}>按玻璃面积</option><option value="film"${q.basis === 'film' ? ' selected' : ''}>按膜面积</option><option value="fixed"${q.basis === 'fixed' ? ' selected' : ''}>一口价</option></select>${inp('rate', q.rate, q.basis === 'fixed' ? '一口价总价' : '单价/m²')}<label class="text-[10px] text-slate-400">类型（选后自动填单价）<select onchange="updateJobQuote('${job.id}','jobType',this.value)" class="w-full min-w-0 bg-slate-800 border border-slate-700 rounded p-1 text-xs text-white"><option value=""${!q.jobType ? ' selected' : ''}>未选择</option><option value="res"${q.jobType === 'res' ? ' selected' : ''}>住宅</option><option value="com"${q.jobType === 'com' ? ' selected' : ''}>商业</option></select></label></div>
     <button type="button" onclick="toggleQuoteMore('${job.id}')" class="text-[11px] text-sky-400 py-1">${more ? '▾' : '▸'} 更多报价设置（上门费、其他费、除膜单价、面积取整、报价单措辞、条款）</button>
     <div id="qmore_${job.id}" class="${more ? '' : 'hidden '}space-y-1">
@@ -3886,7 +3898,7 @@ function quoteHtml(job) {
     <div class="flex flex-wrap gap-1"><button type="button" onclick="openOptimizerForJob('${job.id}')" class="px-3 py-2 bg-indigo-600 text-white text-xs rounded-lg">✂️ 去裁膜引擎</button><button type="button" onclick="openQuoteFromModal('${job.id}')" class="px-3 py-2 bg-sky-600 text-white text-xs rounded-lg">📄 报价单</button><button type="button" onclick="openEmailForJob('${job.id}','quote')" class="px-3 py-2 bg-slate-600 text-white text-xs rounded-lg">📧 报价邮件</button><button type="button" onclick="quoteToInvoiceFromModal('${job.id}')" class="px-3 py-2 bg-amber-600 text-white text-xs rounded-lg">➡️ 转成发票</button><button type="button" onclick="openPriceSettings()" class="px-3 py-2 bg-slate-700 text-white text-xs rounded-lg">⚙️ 默认单价</button></div></div>`;
 }
 function quoteRefText(c) { return c.ref > 0 ? `按${c.refFilm ? '膜' : '玻璃'}面积算 ${money2(c.ref)} · 一口价 ${money2(c.base)} · ${c.ref >= c.base ? '让价' : '高出'} ${money2(Math.abs(c.ref - c.base))}（只在软件里显示，不印在报价单上）` : ''; }
-function quoteSummaryText(c) { return `小计 ${money2(c.subtotal)} + GST ${money2(c.gst)} = 含税 ${money2(c.total)}` + (c.stripSum > 0 ? `（贴膜 ${money2(c.filmSum)} · 除膜 ${money2(c.stripSum)}）` : ''); }
+function quoteSummaryText(c) { return `小计 ${money2(c.subtotal)} + GST ${money2(c.gst)} = 含税 ${money2(c.total)}` + (c.stripSum > 0 && !c.removalOnly ? `（贴膜 ${money2(c.filmSum)} · 除膜 ${money2(c.stripSum)}）` : ''); }
 function quoteWarnHtml(job, c) {   // 有手动金额时提醒（它们不会跟着单价和尺寸变化）
   const n = c.rooms.reduce((a, r) => a + r.lines.filter(l => l.manual).length, 0); if (!n) return '';
   return `⚠️ 有 ${n} 项金额是手动填写的，不随单价和尺寸变化。<button type="button" onclick="resetJobOverrides('${job.id}')" class="ml-1 px-2 py-1 rounded bg-amber-600 text-white">金额恢复自动计算</button>`;
@@ -3896,6 +3908,7 @@ function resetJobOverrides(jobId) {
   j.quote.overrides = {}; clientModalDirty = true; syncJobQuote(j); renderClientJobsList();
 }
 function quoteAreaText(c) {   // 只在软件里显示：实际面积 → 计费面积
+  if (c.removalOnly) return `计费面积：除膜 ${fmtArea(c.stripBilled)} m²（实际 ${c.stripActual.toFixed(2)}）（只在软件里显示）`;
   if (c.fixed || c.mode === 'legacy') return '';
   const nm = c.mode === 'round' ? '四舍五入' : c.mode === 'floor' ? '向下取整' : '不取整';
   return `计费面积（${nm}）：贴膜 ${fmtArea(c.basisArea)} m²（实际 ${c.filmActual.toFixed(2)}）` + (c.stripBilled > 0 ? ` · 除膜 ${fmtArea(c.stripBilled)} m²（实际 ${c.stripActual.toFixed(2)}）` : '') + '（只在软件里显示）';
@@ -3909,6 +3922,7 @@ function updateJobQuote(jobId, f, val) {
   else if (f === 'jobType') { q.jobType = val; if ((val === 'res' || val === 'com') && q.basis !== 'fixed') q.rate = priceSettings()[val]; rerender = true; }
   else if (f === 'areaRound') { if (val === 'legacy') delete q.areaRound; else q.areaRound = val; rerender = true; }
   else if (f === 'lblFilm' || f === 'lblStrip') q[f] = val;
+  else if (f === 'removalOnly') { q.removalOnly = !!val; if (val) QUOTE_MORE[jobId] = true; rerender = true; }   // v14.33
   else q[f] = f === 'rate' ? val : (Number(val) || 0);
   clientModalDirty = true;
   const c = jobQuoteCalc(j, q); q.subtotal = c.subtotal; q.gst = c.gst; q.total = c.total; j.price = c.subtotal;
@@ -3932,7 +3946,7 @@ async function openQuoteFromModal(jobId) {
 let quoteDocCtx = null;
 async function openQuoteDoc(clientId, jobId) {
   const all = await dbGetAllClients(), c = all.find(x => String(x.id) === String(clientId)), j = c && (c.jobs || []).find(x => x.id === jobId);
-  if (!j || !j.quote || !(Number(j.quote.rate) > 0)) { showToast('请先设置报价（填写单价或一口价）', true); return; }
+  if (!j || !j.quote || !quoteHasPrice(j.quote)) { showToast('请先设置报价（填写单价或一口价）', true); return; }
   const calc = jobQuoteCalc(j, j.quote);
   if (!(calc.subtotal > 0)) { showToast('报价金额为 0：请检查计价依据（按膜面积需先在裁膜引擎排版并保存）和单价', true); return; }
   if (!j.quoteDate) j.quoteDate = j.quote.date || todayISO();
@@ -3959,6 +3973,11 @@ function setDocMode(mode) {
   if (quote || dep) g('pCopyBadge').classList.add('hidden');
   applyBizToDoc(mode);
 }
+function quoteScopeLines(j) {   // 报价单/发票最上面的说明；只除膜时，“Supply and installation…”那句自动换成除膜的说法
+  const ls = String(j.title || '').split('\n').map(x => x.trim()).filter(Boolean);
+  if (j.quote && j.quote.removalOnly) { if (!ls.length || /^Supply (and|&) install/i.test(ls[0])) ls[0] = 'Removal of existing window film.'; }
+  return ls;
+}
 function renderQuoteDocument(c, j) {
   const q = j.quote, calc = jobQuoteCalc(j, q), g = (id) => document.getElementById(id);
   quoteDocCtx = { clientId: c.id, jobId: j.id };
@@ -3970,7 +3989,7 @@ function renderQuoteDocument(c, j) {
   const ap = []; if (c.address && !/^address tbd$/i.test(c.address.trim())) ap.push(c.address.trim()); if (c.suburb) ap.push(c.suburb);
   setPrintLine('pClientAddress', ap.join(', ')); setPrintLine('pClientPhone', c.phone ? 'Phone: ' + c.phone : ''); setPrintLine('pJobSite', '');
   g('pInvoiceThead').innerHTML = '<tr class="text-slate-700 font-bold bg-slate-100"><th class="p-2.5 w-3/4">Description</th><th class="p-2.5 text-right whitespace-nowrap">Amount (excl. GST)</th></tr>';
-  const scope = String(j.title || '').split('\n').map(x => x.trim()).filter(Boolean);
+  const scope = quoteScopeLines(j);
   const row = (d, a, extra) => `<tr><td class="p-2.5 font-medium text-slate-800 whitespace-pre-line">${d}</td><td class="p-2.5 text-right font-mono font-bold">${a === null ? '' : salesMoney(a)}</td></tr>`;
   let h = '';
   if (scope.length) h += `<tr><td colspan="2" class="p-2.5 text-slate-600 whitespace-pre-line">${escapeHtml(scope.join('\n'))}</td></tr>`;
@@ -3978,10 +3997,16 @@ function renderQuoteDocument(c, j) {
   const star = (r) => lowSet.has(r) ? ' *' : '';
   const hasStrip = calc.rooms.some(r => r.lines.some(l => l.kind === 'strip'));   // 有除膜时：每个区域分成“贴膜 / 除膜”两行，各报各的价钱，不写面积
   if (q.display === 'total') {
-    if (hasStrip) { h += row(escapeHtml(lblOf(q, 'film')), calc.filmSum); h += row(escapeHtml(lblOf(q, 'strip')), calc.stripSum); }
+    if (q.removalOnly) h += row('Removal of existing window film', calc.roomsSum);
+    else if (hasStrip) { h += row(escapeHtml(lblOf(q, 'film')), calc.filmSum); h += row(escapeHtml(lblOf(q, 'strip')), calc.stripSum); }
     else h += row('Supply and installation of window film', calc.roomsSum);
   } else calc.rooms.forEach(r => {
     if (r.virtual) { h += row(escapeHtml(r.name) + star(r), r.amount); return; }
+    if (q.removalOnly) {   // 只除膜：每个房间一行，写房间名和窗户，不分“贴膜/除膜”
+      const dsc = lineDesc(r.stripItems, r.stripOther);
+      h += row(dsc ? `<div>${escapeHtml(r.name)}${star(r)}</div><div class="mt-0.5 text-xs font-normal text-slate-500">${escapeHtml(dsc)}</div>` : `${escapeHtml(r.name)}${star(r)} — ${r.stripCount} window${r.stripCount > 1 ? 's' : ''}`, r.amount);
+      return;
+    }
     if (!hasStrip) {
       const dsc = lineDesc(r.items, r.other);
       h += row(r.items.length ? `<div>${escapeHtml(r.name)}${star(r)}</div><div class="mt-0.5 text-xs font-normal text-slate-500">${escapeHtml(dsc)}</div>` : `${escapeHtml(r.name)}${star(r)} — ${r.count} window${r.count > 1 ? 's' : ''}`, r.amount);
@@ -4021,11 +4046,12 @@ async function quoteToInvoiceFromModal(jobId) {
 }
 function invoiceLinesFromJob(j, calc) {   // v14.31：从报价生成发票明细（新建发票和“重新带入”共用）
   calc = calc || jobQuoteCalc(j, j.quote);
-  const lead = String(j.title || '').split('\n')[0].trim() || 'Supply and installation of window film';
+  const lead = quoteScopeLines(j)[0] || 'Supply and installation of window film';
   const lines = [];
   const hasStrip = calc.rooms.some(r => r.lines.some(l => l.kind === 'strip'));
   // v14.30：发票写得简练——不管报价单是按房间还是汇总显示，发票都只用一句总说明 + 总金额（有压条时膜和压条各一行）。要给客人看明细，报价单里已经有。
-  if (hasStrip) { lines.push([`${lead} - ${lblOf(j.quote, 'film')}`, calc.filmSum]); lines.push([`${lead} - ${lblOf(j.quote, 'strip')}`, calc.stripSum]); } else lines.push([lead, calc.roomsSum]);
+  if (j.quote.removalOnly) lines.push([lead, calc.roomsSum]);
+  else if (hasStrip) { lines.push([`${lead} - ${lblOf(j.quote, 'film')}`, calc.filmSum]); lines.push([`${lead} - ${lblOf(j.quote, 'strip')}`, calc.stripSum]); } else lines.push([lead, calc.roomsSum]);
   if (calc.callout) lines.push(['Call-out fee', calc.callout]);
   if (calc.extra) lines.push([j.quote.extraLabel || 'Additional charges', calc.extra]);
   return lines;
@@ -5559,7 +5585,7 @@ async function renderPrintableInvoice(opts = {}) {
 async function exportDataJSON() {   // v14.26：备份 = 客户 + 删除记录 + 设置 + 格式版本（用 Blob 下载，照片多也不容易失败）
   const clients = await dbGetAllClients();
   try { localStorage.setItem('tintpro_last_export', String(Date.now())); } catch(e) {}
-  const pkg = { format: 'tintpro-backup', formatVersion: 2, appVersion: 'v14.32', exportedAt: new Date().toISOString(), clients, deleted: loadTombstones(), settings: loadSettings() };
+  const pkg = { format: 'tintpro-backup', formatVersion: 2, appVersion: 'v14.33', exportedAt: new Date().toISOString(), clients, deleted: loadTombstones(), settings: loadSettings() };
   downloadBlob(new Blob([JSON.stringify(pkg, null, 2)], { type: 'application/json' }), `TintPro_Manager_Backup_${todayISO()}.json`);
 }
 
